@@ -15,24 +15,39 @@ export const F = {
   channel: 'Способ отклика',
   last: 'Последний контакт',
   comment: 'Комментарий',
+  next: 'Следующий шаг',
+  reason: 'Причина отказа',
 } as const;
+
+export const REASONS = [
+  'Зарплата',
+  'График или часы',
+  'Локация или дорога',
+  'Нет ответа',
+  'Отказали после резюме',
+  'Отказали после собеседования',
+  'Не подошли требования',
+  'Нашла вариант лучше',
+  'Вакансия закрыта',
+  'Другое',
+];
 
 export const DEFAULT_HEADERS = Object.values(F);
 
 export type StatusDef = { name: string; color: string; bg: string; archived?: boolean };
 
 export const STATUSES: StatusDef[] = [
-  { name: 'Хочу отправить', color: '#6b5fd3', bg: '#efedfb' },
-  { name: 'Резюме отправлено', color: '#2f6fd6', bg: '#e8f0fc' },
-  { name: 'Нужно написать повторно', color: '#c27a12', bg: '#fbf1df' },
-  { name: 'Получен ответ', color: '#0f8a7e', bg: '#e1f4f1' },
-  { name: 'Собеседование', color: '#b0408a', bg: '#f8e7f2' },
-  { name: 'Оффер', color: '#2e8a3e', bg: '#e3f3e5' },
-  { name: 'Отказ', color: '#c2453a', bg: '#fae6e3', archived: true },
-  { name: 'Сама отказалась', color: '#7c766e', bg: '#efece7', archived: true },
+  { name: 'Хочу отправить', color: '#c4cee0', bg: '' },
+  { name: 'Резюме отправлено', color: '#6fa8ff', bg: '' },
+  { name: 'Нужно написать повторно', color: '#f0b24a', bg: '' },
+  { name: 'Получен ответ', color: '#4fd1b5', bg: '' },
+  { name: 'Собеседование', color: '#f283c6', bg: '' },
+  { name: 'Оффер', color: '#7ddc84', bg: '' },
+  { name: 'Отказ', color: '#ff7a6b', bg: '', archived: true },
+  { name: 'Сама отказалась', color: '#97a2b8', bg: '', archived: true },
 ];
 
-const FALLBACK: StatusDef = { name: '', color: '#7c766e', bg: '#efece7' };
+const FALLBACK: StatusDef = { name: '', color: '#97a2b8', bg: '' };
 
 export function statusDef(name: string): StatusDef {
   return STATUSES.find((s) => s.name.toLowerCase() === name.trim().toLowerCase()) ?? { ...FALLBACK, name: name || 'Без статуса' };
@@ -49,6 +64,10 @@ export function allStatuses(rows: Row[]): StatusDef[] {
 }
 
 export const isArchived = (r: Row) => !!statusDef(r.values[F.status] || '').archived;
+
+/** Активная вакансия без следующего шага — «брошенная». */
+export const isAbandoned = (r: Row) =>
+  !isArchived(r) && (r.values[F.status] || '').toLowerCase() !== 'оффер' && !(r.values[F.next] || '').trim();
 
 // ---------- даты ----------
 export function parseDate(s?: string): Date | null {
@@ -154,3 +173,21 @@ export function matches(row: Row, q: string) {
 }
 
 export const titleOf = (r: Row) => r.values[F.company] || 'Без названия';
+
+export function shiftReminder(comment: string, r: Reminder, to: Date) {
+  const ds = fmtDate(r.date).replace(/\./g, '\\.');
+  return comment.replace(new RegExp(`(НАПОМИНАНИЕ\\s*[—–-]\\s*)${ds}`, 'i'), (_m, p: string) => p + fmtDate(to));
+}
+
+export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+export const tint = (color: string, pct = 16) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
+
+const WEEKDAYS = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+export const longToday = () => { const d = today(); return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS_GEN[d.getMonth()]}`; };
+
+export function plural(n: number, one: string, few: string, many: string) {
+  const a = n % 10, b = n % 100;
+  return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+}

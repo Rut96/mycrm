@@ -1,10 +1,10 @@
 import { ReactNode } from 'react';
-import { statusDef } from './model';
+import { statusDef, tint } from './model';
 
 export function StatusPill({ status, small }: { status: string; small?: boolean }) {
   const d = statusDef(status);
   return (
-    <span className={'pill' + (small ? ' pill-sm' : '')} style={{ color: d.color, background: d.bg }}>
+    <span className={'pill' + (small ? ' pill-sm' : '')} style={{ color: d.color, background: tint(d.color) }}>
       <i style={{ background: d.color }} />
       {d.name}
     </span>
@@ -14,9 +14,9 @@ export function StatusPill({ status, small }: { status: string; small?: boolean 
 /** Текст с автоопределением направления (иврит/русский). */
 export function T({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span dir="auto" className={className}>
+    <bdi dir="ltr" className={className}>
       {children}
-    </span>
+    </bdi>
   );
 }
 

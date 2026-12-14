@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, fetchAll, Snapshot } from './api';
-import { DEFAULT_HEADERS, Row, Values } from './model';
+import { DEFAULT_HEADERS, F, Row, Values } from './model';
+
+const withExtra = (h: string[]) => [...h, ...[F.next, F.reason].filter((x) => !h.includes(x))];
 
 const POLL_MS = 8000;
 
@@ -18,7 +20,7 @@ export function useStore() {
     try {
       const data = await fetchAll();
       if (pending.current > 0) return;
-      setSnap(data);
+      setSnap({ ...data, headers: withExtra(data.headers) });
       setLoaded(true);
       setSync({ state: 'idle', at: new Date() });
     } catch (e) {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { BellRing, Hourglass, MapPin, Wallet } from 'lucide-react';
-import { allStatuses, F, humanDate, isStale, nextReminder, Row, statusDef, StatusDef, titleOf, today } from '../model';
+import { ArrowRight, BellRing, ChevronDown, Hourglass, MapPin, Wallet } from 'lucide-react';
+import { allStatuses, F, humanDate, isAbandoned, isStale, nextReminder, Row, statusDef, StatusDef, titleOf, today } from '../model';
 import { T } from '../ui';
 
 type Props = { rows: Row[]; allRows: Row[]; open: (id: string) => void; move: (id: string, status: string) => void; showArchived: boolean; readonly: boolean };
@@ -32,7 +32,8 @@ export function Board({ rows, allRows, open, move, showArchived, readonly }: Pro
               <b>{items.length}</b>
             </div>
             <div className="col-body">
-              {items.map((r) => <Card key={r.id} row={r} s={s} open={open} readonly={readonly} />)}
+              {items.map((r) => <Card key={r.id} row={r} s={s} open={open} readonly={readonly} statuses={cols.map((c) => c.name)} move={move} />)}
+              {items.length === 0 && <div className="col-empty">Перетащи сюда</div>}
             </div>
           </div>
         );
@@ -41,7 +42,7 @@ export function Board({ rows, allRows, open, move, showArchived, readonly }: Pro
   );
 }
 
-function Card({ row, s, open, readonly }: { row: Row; s: StatusDef; open: (id: string) => void; readonly: boolean }) {
+function Card({ row, s, open, readonly, statuses, move }: { row: Row; s: StatusDef; open: (id: string) => void; readonly: boolean; statuses: string[]; move: (id: string, status: string) => void }) {
   const v = row.values;
   const rem = nextReminder(row);
   const t = today();
@@ -56,9 +57,14 @@ function Card({ row, s, open, readonly }: { row: Row; s: StatusDef; open: (id: s
       <T className="kcard-title">{titleOf(row)}</T>
       {v[F.role] && <T className="kcard-role">{v[F.role]}</T>}
       <div className="kcard-meta">
-        {v[F.location] && <span><MapPin size={13} /><T>{short(v[F.location])}</T></span>}
-        {v[F.salary] && !/не указ/i.test(v[F.salary]) && <span><Wallet size={13} /><T>{short(v[F.salary])}</T></span>}
+        {v[F.location] && <span><MapPin size={13} /><T>{v[F.location]}</T></span>}
+        {v[F.salary] && !/не указ/i.test(v[F.salary]) && <span><Wallet size={13} /><T>{v[F.salary]}</T></span>}
       </div>
+      {v[F.next]?.trim() ? (
+        <div className="kcard-next"><ArrowRight size={13} /><T>{v[F.next]}</T></div>
+      ) : s.archived && v[F.reason] ? (
+        <div className="kcard-next muted"><T>{v[F.reason]}</T></div>
+      ) : null}
       <div className="kcard-foot">
         {rem && (
           <span className={'tag ' + (+rem.date < +t ? 'tag-danger' : +rem.date === +t ? 'tag-accent' : '')}>
@@ -66,10 +72,18 @@ function Card({ row, s, open, readonly }: { row: Row; s: StatusDef; open: (id: s
           </span>
         )}
         {isStale(row) && <span className="tag tag-warn"><Hourglass size={12} /> тишина</span>}
+        {isAbandoned(row) && <span className="tag tag-quiet" title="Не задан следующий шаг">нет шага</span>}
         <span className="kcard-date">{v[F.date] || ''}</span>
+        {!readonly && (
+          <label className="kcard-move" title="Сменить статус" onClick={(e) => e.stopPropagation()}>
+            <ChevronDown size={14} />
+            <select value={s.name} onChange={(e) => move(row.id, e.target.value === 'Без статуса' ? '' : e.target.value)}>
+              {statuses.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+        )}
       </div>
     </div>
   );
 }
 
-const short = (s: string, n = 34) => (s.length > n ? s.slice(0, n - 1) + '…' : s);

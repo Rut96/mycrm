@@ -1,18 +1,23 @@
 import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, BellRing, ExternalLink } from 'lucide-react';
-import { F, hostOf, humanDate, lastActivity, nextReminder, parseDate, Row, titleOf, today } from '../model';
+import { allStatuses, F, hostOf, isAbandoned, humanDate, lastActivity, nextReminder, parseDate, Row, statusDef, tint, titleOf, today } from '../model';
 import { StatusPill, T } from '../ui';
 
-type Key = 'company' | 'status' | 'date' | 'last' | 'rem';
+type Key = 'company' | 'status' | 'next' | 'date' | 'last' | 'rem';
 const cols: { key: Key; label: string }[] = [
   { key: 'company', label: 'Компания / вакансия' },
   { key: 'status', label: 'Статус' },
+  { key: 'next', label: 'Следующий шаг' },
   { key: 'date', label: 'Отклик' },
   { key: 'last', label: 'Активность' },
   { key: 'rem', label: 'Напоминание' },
 ];
 
-export function TableView({ rows, open }: { rows: Row[]; open: (id: string) => void }) {
+type Props = { rows: Row[]; allRows: Row[]; open: (id: string) => void; filter: string | null; setFilter: (s: string | null) => void };
+
+export function TableView({ rows: all, allRows, open, filter, setFilter }: Props) {
+  const rows = filter ? all.filter((r) => statusDef(r.values[F.status] || '').name === filter) : all;
+  const chips = allStatuses(allRows).map((s) => ({ ...s, n: all.filter((r) => statusDef(r.values[F.status] || '').name === s.name).length })).filter((s) => s.n > 0 || s.name === filter);
   const [sort, setSort] = useState<{ key: Key; dir: 1 | -1 }>({ key: 'last', dir: -1 });
   const t = today();
 
@@ -21,6 +26,7 @@ export function TableView({ rows, open }: { rows: Row[]; open: (id: string) => v
       switch (sort.key) {
         case 'company': return titleOf(r).toLowerCase();
         case 'status': return (r.values[F.status] || '').toLowerCase();
+        case 'next': return (r.values[F.next] || '\uffff').toLowerCase();
         case 'date': return +(parseDate(r.values[F.date]) ?? 0);
         case 'last': return +(lastActivity(r) ?? 0);
         case 'rem': return +(nextReminder(r)?.date ?? 8.64e15);
@@ -30,6 +36,16 @@ export function TableView({ rows, open }: { rows: Row[]; open: (id: string) => v
   }, [rows, sort]);
 
   return (
+    <>
+    <div className="chips">
+      <button className={'chip' + (!filter ? ' on' : '')} onClick={() => setFilter(null)}>Все <b>{all.length}</b></button>
+      {chips.map((s) => (
+        <button key={s.name} className={'chip' + (filter === s.name ? ' on' : '')} onClick={() => setFilter(filter === s.name ? null : s.name)}
+          style={filter === s.name ? { background: tint(s.color, 22), color: s.color, borderColor: tint(s.color, 40) } : undefined}>
+          <i style={{ background: s.color }} />{s.name} <b>{s.n}</b>
+        </button>
+      ))}
+    </div>
     <div className="table-wrap card">
       <table className="table">
         <thead>
@@ -56,6 +72,11 @@ export function TableView({ rows, open }: { rows: Row[]; open: (id: string) => v
                   <T className="td-sub">{r.values[F.role]}</T>
                 </td>
                 <td><StatusPill status={r.values[F.status] || ''} small /></td>
+                <td className="td-clip td-next">
+                  {r.values[F.next]?.trim() ? <T>{r.values[F.next]}</T>
+                    : isAbandoned(r) ? <span className="tag tag-quiet">не задан</span>
+                    : <T>{r.values[F.reason] || '—'}</T>}
+                </td>
                 <td className="nowrap muted">{r.values[F.date] || '—'}</td>
                 <td className="nowrap muted">{humanDate(lastActivity(r))}</td>
                 <td className="nowrap">
@@ -77,6 +98,8 @@ export function TableView({ rows, open }: { rows: Row[]; open: (id: string) => v
           })}
         </tbody>
       </table>
+      {rows.length === 0 && <div className="empty"><div className="empty-title">Ничего не найдено</div><div className="empty-text">Сбрось фильтр или поиск</div></div>}
     </div>
+    </>
   );
 }

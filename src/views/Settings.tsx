@@ -1,16 +1,27 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { getConfig, setConfig } from '../api';
+import { THEMES, applyTheme, currentTheme } from '../theme';
 
 export function Settings({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [c, setC] = useState(getConfig());
+  const [theme, setTheme] = useState(currentTheme());
   return (
     <div className="drawer-backdrop center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal">
         <header className="drawer-head">
-          <h2>Подключение к таблице</h2>
+          <h2>Настройки</h2>
           <button className="icon-btn" onClick={onClose}><X size={18} /></button>
         </header>
+        <div className="theme-pick">
+          {THEMES.map((t) => (
+            <button key={t.id} className={theme === t.id ? 'on' : ''} onClick={() => { setTheme(t.id); applyTheme(t.id, true); }}>
+              <i style={{ background: `linear-gradient(90deg, ${t.sw[0]} 0 40%, ${t.sw[1]} 40% 75%, ${t.sw[2]} 75%)` }} />
+              {t.name}
+            </button>
+          ))}
+        </div>
+        <a className="chip-link" style={{ padding: '0 24px' }} href="?compare">Сравнить темы на большом экране</a>
         <ol className="steps">
           <li>Открой таблицу → <b>Расширения → Apps Script</b>.</li>
           <li>Замени код содержимым файла <code>apps-script/Code.gs</code> и сохрани.</li>

@@ -7,6 +7,7 @@
 const TOKEN = 'ВСТАВЬ_СВОЙ_ТОКЕН';   // должен совпадать с VITE_API_TOKEN / токеном в настройках CRM
 const SHEET_NAME = '';      // пусто = первый лист
 const ID_HEADER = 'ID';     // служебная скрытая колонка, создаётся автоматически
+const EXTRA_HEADERS = ['Следующий шаг', 'Причина отказа']; // добавятся, если их нет
 
 function sheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -21,9 +22,15 @@ function newId_() {
 function ensureIds_(sh) {
   const lastCol = Math.max(sh.getLastColumn(), 1);
   const headers = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(String);
+  EXTRA_HEADERS.forEach(function (h) {
+    if (headers.indexOf(h) < 0) {
+      sh.getRange(1, headers.length + 1).setValue(h);
+      headers.push(h);
+    }
+  });
   let idCol = headers.indexOf(ID_HEADER) + 1;
   if (!idCol) {
-    idCol = lastCol + 1;
+    idCol = headers.length + 1;
     sh.getRange(1, idCol).setValue(ID_HEADER);
     sh.hideColumns(idCol);
     headers.push(ID_HEADER);
