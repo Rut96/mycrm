@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BellRing, ExternalLink } from 'lucide-react';
 import { allStatuses, F, hostOf, isAbandoned, humanDate, lastActivity, nextReminder, parseDate, Row, statusDef, tint, titleOf, today } from '../model';
 import { StatusPill, T } from '../ui';
@@ -21,6 +21,32 @@ export function TableView({ rows: all, allRows, open, filter, setFilter }: Props
   const [sort, setSort] = useState<{ key: Key; dir: 1 | -1 }>({ key: 'last', dir: -1 });
   const t = today();
 
+  // свайп по списку на телефоне: влево — следующий статус, вправо — предыдущий
+  const order: (string | null)[] = [null, ...chips.map((s) => s.name)];
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const touch = useRef<{ x: number; y: number; dx: number; lock: 'x' | 'y' | null } | null>(null);
+  const [dx, setDx] = useState(0);
+  const [enter, setEnter] = useState<'l' | 'r' | null>(null);
+  useEffect(() => {
+    const el = chipsRef.current?.querySelector<HTMLElement>('.chip.on');
+    el?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [filter]);
+  const onTouchStart = (e: React.TouchEvent) => { const p = e.touches[0]; touch.current = { x: p.clientX, y: p.clientY, dx: 0, lock: null }; };
+  const onTouchMove = (e: React.TouchEvent) => {
+    const s = touch.current; if (!s) return;
+    const p = e.touches[0]; const ddx = p.clientX - s.x; const ddy = p.clientY - s.y;
+    if (!s.lock && Math.hypot(ddx, ddy) > 10) s.lock = Math.abs(ddx) > Math.abs(ddy) * 1.3 ? 'x' : 'y';
+    if (s.lock === 'x') { s.dx = ddx; setDx(ddx); }
+  };
+  const onTouchEnd = () => {
+    const s = touch.current; touch.current = null;
+    if (s?.lock === 'x' && Math.abs(s.dx) > 60) {
+      const i = order.indexOf(filter); const j = i + (s.dx < 0 ? 1 : -1);
+      if (j >= 0 && j < order.length) { setFilter(order[j]); setEnter(s.dx < 0 ? 'r' : 'l'); }
+    }
+    setDx(0);
+  };
+
   const sorted = useMemo(() => {
     const val = (r: Row): string | number => {
       switch (sort.key) {
@@ -37,16 +63,19 @@ export function TableView({ rows: all, allRows, open, filter, setFilter }: Props
 
   return (
     <>
-    <div className="chips">
+    <div className="chips" ref={chipsRef}>
       <button className={'chip' + (!filter ? ' on' : '')} onClick={() => setFilter(null)}>Все <b>{all.length}</b></button>
       {chips.map((s) => (
-        <button key={s.name} className={'chip' + (filter === s.name ? ' on' : '')} onClick={() => setFilter(filter === s.name ? null : s.name)}
+        <button key={s.name} className={'chip' + (filter === s.name ? ' on' : '')} onClick={() => setFilter(filter === s.name ? null : s.name)} data-name={s.name}
           style={filter === s.name ? { background: tint(s.color, 22), color: s.color, borderColor: tint(s.color, 40) } : undefined}>
           <i style={{ background: s.color }} />{s.name} <b>{s.n}</b>
         </button>
       ))}
     </div>
-    <ul className="mlist">
+    <ul key={filter ?? '*'} className={'mlist' + (enter ? ' enter-' + enter : '') + (dx ? ' dragging' : '')}
+      onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
+      onAnimationEnd={() => setEnter(null)}
+      style={dx ? { transform: `translateX(${dx * 0.5}px)`, opacity: 1 - Math.min(Math.abs(dx) / 400, 0.4) } : undefined}>
       {sorted.map((r) => {
         const rem = nextReminder(r);
         const s = statusDef(r.values[F.status] || '');

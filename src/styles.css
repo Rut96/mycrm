@@ -406,7 +406,13 @@ kbd { font: 500 12px/1 var(--font); color: var(--faint); border: 1px solid var(-
   .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px 2px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
   .chip { flex: none; padding: 8px 12px; }
-  .mlist { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0 0 72px; }
+  .mlist { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0 0 72px; touch-action: pan-y; min-height: 60vh; transition: transform .2s ease, opacity .2s ease; }
+  .mlist.dragging { transition: none; }
+  .mlist.enter-r { animation: mlist-in-r .22s ease-out; }
+  .mlist.enter-l { animation: mlist-in-l .22s ease-out; }
+  @keyframes mlist-in-r { from { transform: translateX(40px); opacity: .3; } }
+  @keyframes mlist-in-l { from { transform: translateX(-40px); opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .mlist.enter-r, .mlist.enter-l { animation: none; } }
   .mcard { position: relative; padding: 12px 14px 12px 16px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 14px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
   .mcard::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); }
   .mcard:active { background: var(--raised); }
