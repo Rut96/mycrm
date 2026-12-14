@@ -9,6 +9,32 @@ const SHEET_NAME = '';      // пусто = первый лист
 const ID_HEADER = 'ID';     // служебная скрытая колонка, создаётся автоматически
 const EXTRA_HEADERS = ['Следующий шаг', 'Причина отказа']; // добавятся, если их нет
 
+const LOG_SHEET = 'Журнал';  // скрытый лист с историей изменений через CRM
+const LOG_MAX_ROWS = 5000;
+
+/** Пишет строку в журнал: время, действие, компания, что изменилось. */
+function log_(action, id, company, details) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let lg = ss.getSheetByName(LOG_SHEET);
+    if (!lg) {
+      lg = ss.insertSheet(LOG_SHEET, ss.getSheets().length);
+      lg.appendRow(['Время', 'Действие', 'Компания', 'Что изменилось', 'ID']);
+      lg.setFrozenRows(1);
+      lg.setColumnWidth(4, 520);
+      lg.hideSheet();
+    }
+    const time = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd.MM.yyyy HH:mm:ss');
+    lg.insertRowAfter(1); // новые записи сверху
+    lg.getRange(2, 1, 1, 5).setValues([[time, action, company || '', details || '', id || '']]);
+    if (lg.getLastRow() > LOG_MAX_ROWS) lg.deleteRows(LOG_MAX_ROWS + 1, lg.getLastRow() - LOG_MAX_ROWS);
+  } catch (err) {
+    // журнал не должен ломать основную операцию
+  }
+}
+
+const short_ = (v) => { v = String(v == null ? '' : v); return v.length > 80 ? v.slice(0, 79) + '…' : v; };
+
 function sheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   return SHEET_NAME ? ss.getSheetByName(SHEET_NAME) : ss.getSheets()[0];
@@ -107,13 +133,22 @@ function doPost(e) {
       const id = newId_();
       const row = meta.headers.map(function (h) { return h === ID_HEADER ? id : safe_(values[h]); });
       sh.appendRow(row);
+      log_('Добавлена', id, values['Компания'], Object.keys(values).filter(function (h) { return values[h]; }).map(function (h) { return h + ': ' + short_(values[h]); }).join('\n'));
       return json_({ ok: true, id: id });
     }
 
     const r = findRow_(sh, meta.idCol, body.id);
     if (r < 0) return json_({ ok: false, error: 'not found' });
 
+    const current = sh.getRange(r, 1, 1, meta.headers.length).getDisplayValues()[0];
+    const old = {};
+    meta.headers.forEach(function (h, j) { old[h] = current[j]; });
+
     if (body.action === 'update') {
+      const changes = Object.keys(values)
+        .filter(function (h) { return meta.headers.indexOf(h) >= 0 && h !== ID_HEADER && String(old[h]) !== String(values[h]); })
+        .map(function (h) { return h + ': ' + short_(old[h] || '—') + ' → ' + short_(values[h] || '—'); });
+      if (changes.length) log_('Изменена', body.id, old['Компания'], changes.join('\n'));
       Object.keys(values).forEach(function (h) {
         const c = meta.headers.indexOf(h) + 1;
         if (c > 0 && h !== ID_HEADER) sh.getRange(r, c).setValue(safe_(values[h]));
@@ -121,6 +156,7 @@ function doPost(e) {
       return json_({ ok: true });
     }
     if (body.action === 'delete') {
+      log_('Удалена', body.id, old['Компания'], meta.headers.filter(function (h) { return h !== ID_HEADER && old[h]; }).map(function (h) { return h + ': ' + short_(old[h]); }).join('\n'));
       sh.deleteRow(r);
       return json_({ ok: true });
     }
