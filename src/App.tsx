@@ -77,7 +77,7 @@ export default function App() {
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden>м</span>
+          <img className="brand-mark" src="./logo.png?v=7" alt="" aria-hidden />
           <span className="brand-name">поиск работы</span>
         </div>
         <nav className="nav">
