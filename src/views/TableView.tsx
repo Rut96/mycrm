@@ -4,13 +4,13 @@ import { allStatuses, F, hostOf, isAbandoned, humanDate, lastActivity, nextRemin
 import { StatusPill, T } from '../ui';
 
 type Key = 'company' | 'status' | 'next' | 'date' | 'last' | 'rem';
-const cols: { key: Key; label: string }[] = [
+const cols: { key: Key; label: string; w?: number }[] = [
   { key: 'company', label: 'Компания / вакансия' },
-  { key: 'status', label: 'Статус' },
-  { key: 'next', label: 'Следующий шаг' },
-  { key: 'date', label: 'Отклик' },
-  { key: 'last', label: 'Активность' },
-  { key: 'rem', label: 'Напоминание' },
+  { key: 'status', label: 'Статус', w: 200 },
+  { key: 'next', label: 'Следующий шаг', w: 150 },
+  { key: 'date', label: 'Отклик', w: 108 },
+  { key: 'last', label: 'Активность', w: 112 },
+  { key: 'rem', label: 'Напоминание', w: 130 },
 ];
 
 type Props = { rows: Row[]; allRows: Row[]; open: (id: string) => void; filter: string | null; setFilter: (s: string | null) => void };
@@ -103,14 +103,13 @@ export function TableView({ rows: all, allRows, open, filter, setFilter }: Props
         <thead>
           <tr>
             {cols.map((c) => (
-              <th key={c.key} onClick={() => setSort((s) => ({ key: c.key, dir: s.key === c.key ? (-s.dir as 1 | -1) : c.key === 'company' || c.key === 'status' || c.key === 'rem' ? 1 : -1 }))}>
+              <th key={c.key} className={'c-' + c.key + (c.key === 'last' ? ' col-last' : '')} onClick={() => setSort((s) => ({ key: c.key, dir: s.key === c.key ? (-s.dir as 1 | -1) : c.key === 'company' || c.key === 'status' || c.key === 'rem' ? 1 : -1 }))}>
                 {c.label}
                 {sort.key === c.key && (sort.dir === 1 ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
               </th>
             ))}
-            <th>Локация</th>
-            <th>Зарплата</th>
-            <th></th>
+            <th className="c-where">Где и сколько</th>
+            <th className="c-link"></th>
           </tr>
         </thead>
         <tbody>
@@ -130,14 +129,17 @@ export function TableView({ rows: all, allRows, open, filter, setFilter }: Props
                     : <T>{r.values[F.reason] || '—'}</T>}
                 </td>
                 <td className="nowrap muted">{r.values[F.date] || '—'}</td>
-                <td className="nowrap muted">{humanDate(lastActivity(r))}</td>
+                <td className="nowrap muted col-last">{humanDate(lastActivity(r))}</td>
                 <td className="nowrap">
                   {rem ? (
                     <span className={'tag ' + (+rem.date < +t ? 'tag-danger' : +rem.date === +t ? 'tag-accent' : '')}><BellRing size={12} /> {humanDate(rem.date)}</span>
                   ) : <span className="muted">—</span>}
                 </td>
-                <td className="td-clip"><T>{r.values[F.location]}</T></td>
-                <td className="td-clip"><T>{r.values[F.salary]}</T></td>
+                <td className="td-where">
+                  {r.values[F.location] && <T className="td-loc">{r.values[F.location]}</T>}
+                  {r.values[F.salary] && <T className="td-sal">{r.values[F.salary]}</T>}
+                  {!r.values[F.location] && !r.values[F.salary] && <span className="muted">—</span>}
+                </td>
                 <td>
                   {link && (
                     <a className="icon-btn" href={link} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={hostOf(link)}>
