@@ -184,7 +184,9 @@ kbd { font: 500 12px/1 var(--font); color: var(--faint); border: 1px solid var(-
 .kcard-meta svg { flex: none; color: var(--faint); }
 .kcard-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; min-height: 24px; }
 .kcard-date { margin-left: auto; font-size: 13px; color: var(--muted); }
-.kcard-move { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--faint); }
+.kcard-move { position: absolute; top: 8px; right: 8px; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--muted); opacity: 0; transition: opacity .12s; }
+.kcard:hover .kcard-move, .kcard-move:focus-within { opacity: 1; }
+.kcard-title { padding-right: 26px; }
 .kcard-move:hover { background: var(--raised); color: var(--text); }
 .kcard-move select { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 
@@ -274,6 +276,7 @@ kbd { font: 500 12px/1 var(--font); color: var(--faint); border: 1px solid var(-
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 .bottom-nav { display: none; }
+.board-tabs, .mlist { display: none; }
 
 /* ---------- tablet ---------- */
 @media (max-width: 1180px) {
@@ -359,3 +362,58 @@ kbd { font: 500 12px/1 var(--font); color: var(--faint); border: 1px solid var(-
 .theme-pick i { width: 100%; height: 18px; border-radius: 6px; }
 
 [data-theme='petrol'] .ag-title, [data-theme='petrol'] .kcard-title, [data-theme='petrol'] .td-title, [data-theme='petrol'] .list-title { font-weight: 700; }
+
+/* ---------- телефон: отдельная раскладка ---------- */
+@media (max-width: 760px) {
+  /* Сегодня: дела карточками */
+  .agenda { gap: 26px; }
+  .ag-group h3 { font-size: 15px; color: var(--text-2); margin-bottom: 10px; flex-wrap: wrap; }
+  .ag-group.danger h3 { color: var(--danger); }
+  .ag-group.today h3 { color: var(--today); }
+  .ag-group ul { display: flex; flex-direction: column; gap: 8px; }
+  .ag-item { margin: 0; padding: 12px 12px 6px 16px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 14px; flex-direction: column; align-items: stretch; gap: 4px; overflow: hidden; }
+  .ag-item:hover { background: var(--surface); }
+  .ag-item::before { display: block; left: 0; top: 12px; bottom: 12px; width: 3px; height: auto; margin: 0; border-radius: 0 3px 3px 0; }
+  .ag-item.danger { border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+  .ag-item.today { border-color: color-mix(in srgb, var(--today) 35%, transparent); }
+  .ag-main { padding: 0; gap: 3px; }
+  .ag-when { font-size: 13px; }
+  .ag-title { font-size: 17px; white-space: normal; }
+  .ag-text { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--text-2); }
+  .ag-actions { margin: 4px -6px 0; padding-top: 4px; border-top: 1px solid var(--line-soft); justify-content: flex-start; flex-wrap: wrap; }
+  .act { height: 40px; min-width: 40px; }
+  .act-text { background: none; }
+  .ag-actions:empty { display: none; }
+
+  /* Доска: одна колонка на экран, свайп = ровно одна колонка */
+  .board-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px 2px; scrollbar-width: none; }
+  .board-tabs::-webkit-scrollbar { display: none; }
+  .btab { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); font-size: 14px; font-weight: 500; }
+  .btab i { width: 7px; height: 7px; border-radius: 50%; }
+  .btab b { font-weight: 500; color: var(--faint); }
+  .btab.on { background: var(--raised); color: var(--text); border-color: var(--faint); }
+  .board { mask-image: none; -webkit-mask-image: none; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; margin: 0 -16px; padding: 0 16px 16px; scroll-padding-inline: 16px; gap: 16px; scrollbar-width: none; }
+  .board::-webkit-scrollbar { display: none; }
+  .col { flex: 0 0 calc(100vw - 32px); scroll-snap-align: start; scroll-snap-stop: always; padding: 0; }
+  .col-head { display: none; }
+  .kcard { padding: 14px 14px 10px 16px; }
+  .kcard-title { font-size: 16px; }
+  .kcard-move { width: 36px; height: 36px; top: 6px; right: 6px; opacity: 1; }
+  .kcard-title { padding-right: 34px; }
+
+  /* Таблица: список карточек */
+  .table-wrap { display: none; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; padding: 8px 12px; }
+  .mlist { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0 0 72px; }
+  .mcard { position: relative; padding: 12px 14px 12px 16px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 14px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+  .mcard::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); }
+  .mcard:active { background: var(--raised); }
+  .mcard-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .mcard-title { font-weight: 600; font-size: 16px; line-height: 1.35; }
+  .mcard-role { font-size: 14px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mcard-next { font-size: 14px; color: var(--text); }
+  .mcard-next:empty { display: none; }
+  .mcard-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; font-size: 13px; color: var(--muted); }
+}

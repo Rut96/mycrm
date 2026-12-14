@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BellRing, ChevronDown, Hourglass, MapPin, Wallet } from 'lucide-react';
 import { allStatuses, F, humanDate, isAbandoned, isStale, nextReminder, Row, statusDef, StatusDef, titleOf, today } from '../model';
 import { T } from '../ui';
@@ -7,10 +7,40 @@ type Props = { rows: Row[]; allRows: Row[]; open: (id: string) => void; move: (i
 
 export function Board({ rows, allRows, open, move, showArchived, readonly }: Props) {
   const [over, setOver] = useState<string | null>(null);
+  const [active, setActive] = useState(0);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const cols = allStatuses(allRows).filter((s) => showArchived || !s.archived);
 
+  // мобильная доска: какая колонка сейчас на экране
+  const onScroll = () => {
+    const el = boardRef.current;
+    if (!el || el.children.length < 2) return;
+    const step = stepOf(el);
+    setActive(Math.min(cols.length - 1, Math.round(el.scrollLeft / step)));
+  };
+  const goTo = (i: number) => {
+    const el = boardRef.current;
+    if (el) el.scrollTo({ left: i * stepOf(el), behavior: 'smooth' });
+  };
+  useEffect(() => {
+    const tab = tabsRef.current?.children[active] as HTMLElement | undefined;
+    tab?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }, [active]);
+
   return (
-    <div className="board">
+    <>
+    <div className="board-tabs" ref={tabsRef} role="tablist">
+      {cols.map((s, i) => {
+        const n = rows.filter((r) => statusDef(r.values[F.status] || '').name === s.name).length;
+        return (
+          <button key={s.name} role="tab" aria-selected={i === active} className={'btab' + (i === active ? ' on' : '')} onClick={() => goTo(i)}>
+            <i style={{ background: s.color }} />{s.name}<b>{n}</b>
+          </button>
+        );
+      })}
+    </div>
+    <div className="board" ref={boardRef} onScroll={onScroll}>
       {cols.map((s) => {
         const items = rows.filter((r) => statusDef(r.values[F.status] || '').name === s.name);
         return (
@@ -39,8 +69,13 @@ export function Board({ rows, allRows, open, move, showArchived, readonly }: Pro
         );
       })}
     </div>
+    </>
   );
 }
+
+/** Расстояние между началами соседних колонок (ширина + отступ). */
+const stepOf = (el: HTMLElement) =>
+  el.children.length > 1 ? (el.children[1] as HTMLElement).offsetLeft - (el.children[0] as HTMLElement).offsetLeft : el.clientWidth;
 
 function Card({ row, s, open, readonly, statuses, move }: { row: Row; s: StatusDef; open: (id: string) => void; readonly: boolean; statuses: string[]; move: (id: string, status: string) => void }) {
   const v = row.values;

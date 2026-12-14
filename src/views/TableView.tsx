@@ -46,6 +46,29 @@ export function TableView({ rows: all, allRows, open, filter, setFilter }: Props
         </button>
       ))}
     </div>
+    <ul className="mlist">
+      {sorted.map((r) => {
+        const rem = nextReminder(r);
+        const s = statusDef(r.values[F.status] || '');
+        return (
+          <li key={r.id} className="mcard" style={{ ['--c' as string]: s.color }} onClick={() => open(r.id)}>
+            <T className="mcard-title">{titleOf(r)}</T>
+            {r.values[F.role] && <T className="mcard-role">{r.values[F.role]}</T>}
+            <div className="mcard-next">
+              {r.values[F.next]?.trim() ? <T>{r.values[F.next]}</T>
+                : isAbandoned(r) ? <span className="tag tag-quiet">нет следующего шага</span>
+                : r.values[F.reason] ? <T className="muted">{r.values[F.reason]}</T> : null}
+            </div>
+            <div className="mcard-meta">
+              <StatusPill status={r.values[F.status] || ''} small />
+              <span>{r.values[F.date] ? `отклик ${r.values[F.date]}` : 'не отправлено'}</span>
+              {rem && <span className={'tag ' + (+rem.date < +t ? 'tag-danger' : +rem.date === +t ? 'tag-accent' : '')}><BellRing size={12} /> {humanDate(rem.date)}</span>}
+            </div>
+          </li>
+        );
+      })}
+      {sorted.length === 0 && <div className="empty"><div className="empty-title">Ничего не найдено</div><div className="empty-text">Сбрось фильтр или поиск</div></div>}
+    </ul>
     <div className="table-wrap card">
       <table className="table">
         <thead>
