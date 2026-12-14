@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, Columns3, LayoutDashboard, Plus, RefreshCw, Search, Settings as Gear, Table2, TriangleAlert, Check } from 'lucide-react';
 import { useStore } from './useStore';
+import { getConfig } from './api';
 import { isArchived, longToday, matches, Values } from './model';
 import { Overview } from './views/Overview';
 import { Board } from './views/Board';
@@ -110,7 +111,13 @@ export default function App() {
           </button>
         </header>
 
-        {store.sync.state === 'error' && (
+        {store.sync.state === 'error' && !getConfig().url && import.meta.env.PROD ? (
+          <div className="banner">
+            <Gear size={16} />
+            <span>Чтобы увидеть вакансии, подключи таблицу: вставь ссылку на скрипт и токен.</span>
+            <button className="btn btn-soft" onClick={() => setSettings(true)}>Подключить</button>
+          </div>
+        ) : store.sync.state === 'error' && (
           <div className="banner banner-error"><TriangleAlert size={16} /><span>{store.sync.error}</span>
             <button className="btn btn-soft" onClick={store.refresh}>Повторить</button></div>
         )}
