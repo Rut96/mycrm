@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BellRing, ExternalLink } from 'lucide-react';
-import { allStatuses, F, hostOf, isAbandoned, humanDate, lastActivity, nextReminder, parseDate, Row, statusDef, tint, titleOf, today } from '../model';
+import { allStatuses, F, hostOf, isAbandoned, linkOf, humanDate, lastActivity, nextReminder, parseDate, Row, statusDef, tint, titleOf, today } from '../model';
 import { StatusPill, T } from '../ui';
 
 type Key = 'company' | 'status' | 'next' | 'date' | 'last' | 'rem';
@@ -92,6 +92,11 @@ export function TableView({ rows: all, allRows, open, filter, setFilter }: Props
               <StatusPill status={r.values[F.status] || ''} small />
               <span>{r.values[F.date] ? `отклик ${r.values[F.date]}` : 'не отправлено'}</span>
               {rem && <span className={'tag ' + (+rem.date < +t ? 'tag-danger' : +rem.date === +t ? 'tag-accent' : '')}><BellRing size={12} /> {humanDate(rem.date)}</span>}
+              {linkOf(r) && (
+                <a className="card-link" href={linkOf(r)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+                  <ExternalLink size={15} /> вакансия
+                </a>
+              )}
             </div>
           </li>
         );
@@ -115,7 +120,7 @@ export function TableView({ rows: all, allRows, open, filter, setFilter }: Props
         <tbody>
           {sorted.map((r) => {
             const rem = nextReminder(r);
-            const link = r.values[F.link];
+            const link = linkOf(r);
             return (
               <tr key={r.id} onClick={() => open(r.id)}>
                 <td className="td-main">

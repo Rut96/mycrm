@@ -2,8 +2,7 @@ import { ReactNode } from 'react';
 import { Check, ExternalLink, MessageCircle, CalendarPlus, PhoneCall, Send, Sparkles, Plus } from 'lucide-react';
 import {
   addDays, allStatuses, isAbandoned, REASONS, contactLinks, daysBetween, F, fmtDate, humanDate, isArchived, isStale, lastActivity, plural,
-  remindersOf, removeReminderFromComment, Reminder, Row, shiftReminder, statusDef, titleOf, today, Values,
-} from '../model';
+  remindersOf, removeReminderFromComment, Reminder, Row, shiftReminder, statusDef, titleOf, today, Values, linkOf } from '../model';
 import { Empty, T } from '../ui';
 
 type Props = {
@@ -155,7 +154,7 @@ function Group({ title, n, tone, hint, children }: { title: string; n: number; t
 function Item({ row, when, text, tone, open, children }: { row: Row; when: string; text?: string; tone?: string; open: (id: string) => void; children?: ReactNode }) {
   const s = statusDef(row.values[F.status] || '');
   const wa = contactLinks(row.values[F.contact] || '').find((c) => c.wa);
-  const link = row.values[F.link];
+  const link = linkOf(row);
   return (
     <li className={'ag-item ' + (tone ?? '')} style={{ ['--c' as string]: s.color }}>
       <button className="ag-main" onClick={() => open(row.id)}>

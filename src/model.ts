@@ -162,6 +162,23 @@ export function contactLinks(s: string): ContactLink[] {
   return out;
 }
 
+const URL_RE = /\bhttps?:\/\/[^\s<>"'«»]+|\bwww\.[^\s<>"'«»]+/gi;
+/** Все ссылки из произвольного текста (поле «Ссылка», комментарий, контакт). */
+export function urlsIn(s: string | undefined): { href: string; label: string }[] {
+  if (!s) return [];
+  const seen = new Set<string>();
+  const out: { href: string; label: string }[] = [];
+  for (const m of s.match(URL_RE) || []) {
+    const raw = m.replace(/[.,;:!?)\]]+$/, '');
+    const href = /^https?:/i.test(raw) ? raw : 'https://' + raw;
+    if (seen.has(href)) continue;
+    seen.add(href);
+    out.push({ href, label: hostOf(href) });
+  }
+  return out;
+}
+export const linkOf = (r: Row) => urlsIn(r.values[F.link])[0]?.href;
+
 export function hostOf(url: string) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
 }

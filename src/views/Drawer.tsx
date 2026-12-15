@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BellPlus, Check, ExternalLink, Mail, MessageCircle, Phone, Trash2, X, CalendarCheck, ArrowRight } from 'lucide-react';
-import { addReminderToComment, allStatuses, contactLinks, F, REASONS, statusDef, fmtDate, fromISO, hostOf, humanDate, remindersOf, removeReminderFromComment, Row, tint, toISO, today, Values } from '../model';
+import { LinkChips } from '../ui';
+import { addReminderToComment, allStatuses, contactLinks, F, REASONS, statusDef, fmtDate, fromISO, urlsIn, humanDate, remindersOf, removeReminderFromComment, Row, tint, toISO, today, Values } from '../model';
 
 type Props = {
   row: Row | null; // null = новая
@@ -102,9 +103,9 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
             />
             <div className="drawer-sub">
               {form[F.role] && <bdi dir="ltr" className="drawer-role">{form[F.role]}</bdi>}
-              {form[F.link] && (
-                <a className="chip-link" href={form[F.link]} target="_blank" rel="noreferrer"><ExternalLink size={13} />{hostOf(form[F.link])}</a>
-              )}
+              {urlsIn(form[F.link]).slice(0, 1).map((u) => (
+                <a key={u.href} className="link-chip" href={u.href} target="_blank" rel="noreferrer"><ExternalLink size={14} />Открыть вакансию · {u.label}</a>
+              ))}
             </div>
           </div>
           <button className="icon-btn" onClick={close} title="Закрыть (Esc)"><X size={18} /></button>
@@ -189,6 +190,7 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
             <label className="field wide">
               <span>{F.comment}</span>
               <textarea dir="auto" rows={4} ref={autosize} onInput={(e) => autosize(e.currentTarget)} value={form[F.comment] ?? ''} onChange={(e) => set(F.comment, e.target.value)} readOnly={readonly} placeholder="Заметки, детали вакансии…" />
+              <LinkChips text={form[F.comment]} />
             </label>
           )}
 
@@ -202,8 +204,9 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
                     {DATE_FIELDS.includes(h) ? (
                       <input type="date" value={toISO(form[h])} onChange={(e) => set(h, fromISO(e.target.value))} readOnly={readonly} />
                     ) : (
-                      <input dir="ltr" value={form[h] ?? ''} onChange={(e) => set(h, e.target.value)} readOnly={readonly} />
+                      <input dir="ltr" value={form[h] ?? ''} onChange={(e) => set(h, e.target.value)} readOnly={readonly} inputMode={h === F.link ? 'url' : undefined} />
                     )}
+                    {!DATE_FIELDS.includes(h) && <LinkChips text={form[h]} />}
                   </label>
                 ))}
               </div>

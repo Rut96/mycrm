@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, BellRing, ChevronDown, Hourglass, MapPin, Wallet } from 'lucide-react';
-import { allStatuses, F, humanDate, isAbandoned, isStale, nextReminder, Row, statusDef, StatusDef, titleOf, today } from '../model';
+import { ArrowRight, BellRing, ChevronDown, ExternalLink, Hourglass, MapPin, Wallet } from 'lucide-react';
+import { allStatuses, F, humanDate, isAbandoned, isStale, linkOf, nextReminder, Row, statusDef, StatusDef, titleOf, today } from '../model';
 import { T } from '../ui';
 
 type Props = { rows: Row[]; allRows: Row[]; open: (id: string) => void; move: (id: string, status: string) => void; showArchived: boolean; readonly: boolean };
@@ -109,6 +109,11 @@ function Card({ row, s, open, readonly, statuses, move }: { row: Row; s: StatusD
         {isStale(row) && <span className="tag tag-warn"><Hourglass size={12} /> тишина</span>}
         {isAbandoned(row) && <span className="tag tag-quiet" title="Не задан следующий шаг">нет шага</span>}
         <span className="kcard-date">{v[F.date] || ''}</span>
+        {linkOf(row) && (
+          <a className="card-link" href={linkOf(row)} target="_blank" rel="noreferrer" title="Открыть вакансию" onClick={(e) => e.stopPropagation()} draggable={false}>
+            <ExternalLink size={15} />
+          </a>
+        )}
         {!readonly && (
           <label className="kcard-move" title="Сменить статус" onClick={(e) => e.stopPropagation()}>
             <ChevronDown size={14} />

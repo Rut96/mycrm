@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
-import { statusDef, tint } from './model';
+import { ExternalLink } from 'lucide-react';
+import { statusDef, tint, urlsIn } from './model';
 
 export function StatusPill({ status, small }: { status: string; small?: boolean }) {
   const d = statusDef(status);
@@ -26,6 +27,21 @@ export function Empty({ icon, title, text }: { icon: ReactNode; title: string; t
       <div className="empty-icon">{icon}</div>
       <div className="empty-title">{title}</div>
       {text && <div className="empty-text">{text}</div>}
+    </div>
+  );
+}
+
+/** Кликабельные ссылки, найденные в тексте поля: открываются в новой вкладке. */
+export function LinkChips({ text }: { text?: string }) {
+  const urls = urlsIn(text);
+  if (!urls.length) return null;
+  return (
+    <div className="link-chips">
+      {urls.map((u) => (
+        <a key={u.href} className="link-chip" href={u.href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+          <ExternalLink size={14} />{u.label}
+        </a>
+      ))}
     </div>
   );
 }
