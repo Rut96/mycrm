@@ -14,11 +14,32 @@ export function setConfig(c: Config) {
   localStorage.setItem('crm.token', c.token.trim());
 }
 
+const NET_ERR = 'нет связи с таблицей. Проверь интернет и попробуй ещё раз';
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const isNet = (e: unknown) => e instanceof TypeError || (e as Error)?.name === 'AbortError';
+
+/** fetch с таймаутом и повтором при сетевых сбоях (на телефоне они бывают при сворачивании, смене сети и т.п.) */
+async function request(url: string, init: RequestInit = {}, tries = 3): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  for (let i = 0; ; i++) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 30000);
+    try {
+      const res = await fetch(url, { ...init, signal: ctl.signal });
+      const text = await res.text();
+      try { return JSON.parse(text); } catch { throw new TypeError('bad response ' + res.status); }
+    } catch (e) {
+      if (!isNet(e) || i >= tries - 1) throw isNet(e) ? new Error(NET_ERR) : e;
+      await wait(800 * (i + 1));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
 export async function fetchAll(): Promise<Snapshot> {
   const { url, token } = getConfig();
   if (url) {
-    const res = await fetch(`${url}?token=${encodeURIComponent(token)}&t=${Date.now()}`);
-    const data = await res.json();
+    const data = await request(`${url}?token=${encodeURIComponent(token)}&t=${Date.now()}`);
     if (!data.ok) throw new Error(data.error || 'Ошибка API');
     return { headers: data.headers, rows: data.rows, mode: 'live' };
   }
@@ -39,18 +60,35 @@ export async function fetchAll(): Promise<Snapshot> {
   return { headers, rows, mode: 'readonly' };
 }
 
-async function post(body: Record<string, unknown>) {
+async function post(body: Record<string, unknown>, tries = 3) {
   const { url, token } = getConfig();
   if (!url) throw new Error('Сначала подключи таблицу в настройках');
   // text/plain — чтобы не было CORS preflight (Apps Script его не умеет)
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, token }) });
-  const data = await res.json();
+  const data = await request(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, token }) }, tries);
   if (!data.ok) throw new Error(data.error || 'Ошибка API');
   return data;
 }
 
+/** Добавление нельзя слепо повторять (будет дубль): после сбоя сначала проверяем, не дошла ли строка. */
+async function addSafe(values: Values): Promise<{ id: string }> {
+  for (let i = 0; ; i++) {
+    try {
+      return await post({ action: 'add', values }, 1);
+    } catch (e) {
+      if ((e as Error).message !== NET_ERR || i >= 2) throw e;
+      await wait(1200);
+      try {
+        const snap = await fetchAll();
+        const filled = Object.entries(values).filter(([, v]) => v);
+        const found = snap.rows.find((r) => filled.every(([h, v]) => (r.values[h] ?? '') === v));
+        if (found) return { id: found.id };
+      } catch { /* сети всё ещё нет — попробуем ещё раз */ }
+    }
+  }
+}
+
 export const api = {
-  add: (values: Values) => post({ action: 'add', values }) as Promise<{ id: string }>,
+  add: addSafe,
   update: (id: string, values: Values) => post({ action: 'update', id, values }),
   remove: (id: string) => post({ action: 'delete', id }),
 };

@@ -126,8 +126,8 @@ export default function App() {
             <kbd>/</kbd>
           </div>
           {view === 'board' && (
-            <button className={'btn btn-ghost toggle' + (showArchived ? ' on' : '')} onClick={() => setShowArchived((s) => !s)} title="Показать отказы">
-              <Archive size={15} /> <span className="hide-sm">Отказы</span>
+            <button className={'btn btn-ghost toggle' + (showArchived ? ' on' : '')} onClick={() => setShowArchived((s) => !s)} title="Показать или скрыть вакансии с отказом">
+              <Archive size={15} /> <span>{showArchived ? 'Скрыть отказы' : 'Отказы'}</span>
             </button>
           )}
           <button className="btn btn-primary" onClick={() => (readonly ? openSettings() : openDrawer('new'))} title="Новая вакансия (N)">

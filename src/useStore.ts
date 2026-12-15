@@ -11,8 +11,11 @@ export type Sync = { state: 'idle' | 'syncing' | 'error'; error?: string; at?: D
 export function useStore() {
   const [snap, setSnap] = useState<Snapshot>({ headers: DEFAULT_HEADERS, rows: [], mode: 'readonly' });
   const [loaded, setLoaded] = useState(false);
+  const loadedRef = useRef(false);
+  useEffect(() => { loadedRef.current = loaded; }, [loaded]);
   const [sync, setSync] = useState<Sync>({ state: 'syncing' });
   const pending = useRef(0);
+  const fails = useRef(0);
 
   const refresh = useCallback(async () => {
     if (pending.current > 0) return; // не затираем оптимистичные правки
@@ -23,7 +26,10 @@ export function useStore() {
       setSnap({ ...data, headers: withExtra(data.headers) });
       setLoaded(true);
       setSync({ state: 'idle', at: new Date() });
+      fails.current = 0;
     } catch (e) {
+      // фоновое обновление: один-два сбоя подряд молча пропускаем, данные на экране остаются
+      if (++fails.current < 3 && loadedRef.current) { setSync((s) => ({ ...s, state: 'idle' })); return; }
       setSync({ state: 'error', error: (e as Error).message, at: new Date() });
       setLoaded(true);
     }
