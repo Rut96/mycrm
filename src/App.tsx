@@ -36,7 +36,31 @@ export default function App() {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), error ? 6000 : 2600);
   }, []);
 
-  const go = (v: View) => { setView(v); localStorage.setItem('crm.view', v); };
+  // История браузера: кнопка «назад» на телефоне закрывает карточку / возвращает на прошлый экран
+  type Nav = { view: View; open?: string | null; settings?: boolean };
+  useEffect(() => {
+    history.replaceState({ view } as Nav, '');
+    const onPop = (e: PopStateEvent) => {
+      const s = (e.state || {}) as Partial<Nav>;
+      if (s.view) { setView(s.view); localStorage.setItem('crm.view', s.view); }
+      setOpenId(s.open ?? null);
+      setSettings(!!s.settings);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const go = (v: View) => {
+    localStorage.setItem('crm.view', v);
+    if (v === view) return;
+    history.pushState({ view: v } as Nav, '');
+    setView(v);
+    window.scrollTo(0, 0);
+  };
+  const openDrawer = (id: string | 'new') => { history.pushState({ view, open: id } as Nav, ''); setOpenId(id); };
+  const closeDrawer = () => { if ((history.state as Nav | null)?.open) history.back(); else setOpenId(null); };
+  const openSettings = () => { history.pushState({ view, settings: true } as Nav, ''); setSettings(true); };
+  const closeSettings = () => { if ((history.state as Nav | null)?.settings) history.back(); else setSettings(false); };
 
   const patch = useCallback(
     (id: string, values: Values, msg = 'Сохранено') =>
@@ -50,7 +74,7 @@ export default function App() {
       const el = e.target as HTMLElement;
       if (el.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey || openId || settings) return;
       if (e.key === '/') { e.preventDefault(); searchRef.current?.focus(); }
-      else if (e.key.toLowerCase() === 'n' || e.key.toLowerCase() === 'т') { e.preventDefault(); readonly ? setSettings(true) : setOpenId('new'); }
+      else if (e.key.toLowerCase() === 'n' || e.key.toLowerCase() === 'т') { e.preventDefault(); readonly ? openSettings() : openDrawer('new'); }
       else { const n = NAV.find((x) => x.key === e.key); if (n) go(n.id); }
     };
     window.addEventListener('keydown', onKey);
@@ -66,8 +90,8 @@ export default function App() {
 
   const onSave = async (values: Values, changed: Values) => {
     try {
-      if (openId === 'new') { await store.add(values); setOpenId(null); toast('Вакансия добавлена'); }
-      else if (openId) { await store.update(openId, changed); setOpenId(null); toast('Сохранено'); }
+      if (openId === 'new') { await store.add(values); closeDrawer(); toast('Вакансия добавлена'); }
+      else if (openId) { await store.update(openId, changed); closeDrawer(); toast('Сохранено'); }
     } catch (e) { toast('Не сохранилось: ' + (e as Error).message, true); }
   };
 
@@ -89,7 +113,7 @@ export default function App() {
         </nav>
         <div className="sidebar-foot">
           <SyncBadge sync={store.sync} readonly={readonly} onClick={store.refresh} />
-          <button className="nav-mini" onClick={() => setSettings(true)}><Gear size={16} /> Подключение</button>
+          <button className="nav-mini" onClick={openSettings}><Gear size={16} /> Подключение</button>
         </div>
       </aside>
 
@@ -106,7 +130,7 @@ export default function App() {
               <Archive size={15} /> <span className="hide-sm">Отказы</span>
             </button>
           )}
-          <button className="btn btn-primary" onClick={() => (readonly ? setSettings(true) : setOpenId('new'))} title="Новая вакансия (N)">
+          <button className="btn btn-primary" onClick={() => (readonly ? openSettings() : openDrawer('new'))} title="Новая вакансия (N)">
             <Plus size={16} /> <span className="hide-sm">Вакансия</span>
           </button>
         </header>
@@ -115,7 +139,7 @@ export default function App() {
           <div className="banner">
             <Gear size={16} />
             <span>Чтобы увидеть вакансии, подключи таблицу: вставь ссылку на скрипт и токен.</span>
-            <button className="btn btn-soft" onClick={() => setSettings(true)}>Подключить</button>
+            <button className="btn btn-soft" onClick={openSettings}>Подключить</button>
           </div>
         ) : store.sync.state === 'error' && (
           <div className="banner banner-error"><TriangleAlert size={16} /><span>{store.sync.error}</span>
@@ -126,14 +150,14 @@ export default function App() {
           {!store.loaded ? (
             <div className="skeleton-grid">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton" />)}</div>
           ) : view === 'overview' ? (
-            <Overview rows={filtered} open={setOpenId} readonly={readonly}
+            <Overview rows={filtered} open={openDrawer} readonly={readonly}
               patch={(id, v) => patch(id, v)}
               goStatus={(s) => { setStatusFilter(s); go('table'); }} />
           ) : view === 'board' ? (
-            <Board rows={filtered} allRows={store.rows} open={setOpenId} showArchived={showArchived} readonly={readonly}
+            <Board rows={filtered} allRows={store.rows} open={openDrawer} showArchived={showArchived} readonly={readonly}
               move={(id, status) => patch(id, { 'Статус': status }, `Статус: ${status || 'без статуса'}`)} />
           ) : (
-            <TableView rows={filtered} allRows={store.rows} open={setOpenId} filter={statusFilter} setFilter={setStatusFilter} />
+            <TableView rows={filtered} allRows={store.rows} open={openDrawer} filter={statusFilter} setFilter={setStatusFilter} />
           )}
         </div>
       </main>
@@ -144,7 +168,7 @@ export default function App() {
             <n.icon size={20} /><span>{n.label}</span>
           </button>
         ))}
-        <button onClick={() => setSettings(true)}><Gear size={20} /><span>Ещё</span></button>
+        <button onClick={openSettings}><Gear size={20} /><span>Ещё</span></button>
       </nav>
 
       {openId && (openId === 'new' || openRow) && (
@@ -154,16 +178,16 @@ export default function App() {
           headers={store.headers}
           allRows={store.rows}
           readonly={readonly}
-          onClose={() => setOpenId(null)}
+          onClose={closeDrawer}
           onSave={onSave}
           onPatch={(v) => openRow && patch(openRow.id, v)}
           onDelete={async () => {
-            const id = openId; setOpenId(null);
+            const id = openId; closeDrawer();
             if (id && id !== 'new') await store.remove(id).then(() => toast('Удалено')).catch((e: Error) => toast('Не удалилось: ' + e.message, true));
           }}
         />
       )}
-      {settings && <Settings onClose={() => setSettings(false)} onSaved={store.refresh} />}
+      {settings && <Settings onClose={closeSettings} onSaved={store.refresh} />}
 
       <div className="toasts" aria-live="polite">
         {toasts.map((t) => (
