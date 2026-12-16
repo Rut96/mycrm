@@ -70,7 +70,7 @@ export default function App() {
 
   const patch = useCallback(
     (id: string, values: Values, msg = 'Сохранено') =>
-      store.update(id, values).then(() => toast(msg)).catch((e: Error) => toast('Не сохранилось: ' + e.message, true)),
+      store.update(id, values).then(() => { toast(msg); return true; }).catch((e: Error) => { toast('Не сохранилось: ' + e.message, true); return false; }),
     [store.update, toast], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
@@ -195,7 +195,7 @@ export default function App() {
           readonly={readonly}
           onClose={closeDrawer}
           onSave={onSave}
-          onPatch={(v) => openRow && patch(openRow.id, v)}
+          onPatch={(v) => (openRow ? patch(openRow.id, v) : Promise.resolve(false))}
           onDelete={async () => {
             const id = openId; closeDrawer();
             if (id && id !== 'new') await store.remove(id).then(() => toast('Удалено')).catch((e: Error) => toast('Не удалилось: ' + e.message, true));

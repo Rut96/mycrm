@@ -11,7 +11,7 @@ type Props = {
   readonly: boolean;
   onClose: () => void;
   onSave: (values: Values, changed: Values) => Promise<void>;
-  onPatch: (values: Values) => void; // мгновенное сохранение одного действия
+  onPatch: (values: Values) => Promise<boolean>; // мгновенное сохранение одного действия
   onDelete: () => Promise<void>;
 };
 
@@ -39,6 +39,18 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
   const [remText, setRemText] = useState('');
   const [more, setMore] = useState(false);
   useEffect(() => { setForm(initial); setBase(initial); }, [initial]);
+  // таблицу могли поправить, пока карточка открыта: подхватываем всё, что здесь сейчас не редактируется
+  useEffect(() => {
+    if (!row) return;
+    const fresh: Values = {};
+    headers.forEach((h) => (fresh[h] = row.values[h] ?? ''));
+    setForm((f) => {
+      const next = { ...f };
+      for (const h of headers) if ((f[h] ?? '') === (base[h] ?? '')) next[h] = fresh[h];
+      return next;
+    });
+    setBase(fresh);
+  }, [row?.values]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const changed = useMemo(() => {
     const c: Values = {};
@@ -56,7 +68,12 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
   /** Быстрое действие: у существующей записи сохраняется сразу, у новой — просто в форму. */
   const quick = (h: string, v: string) => {
     setForm((f) => ({ ...f, [h]: v }));
-    if (row && !readonly) { setBase((b) => ({ ...b, [h]: v })); onPatch({ [h]: v }); }
+    if (row && !readonly) {
+      const prev = base[h] ?? '';
+      setBase((b) => ({ ...b, [h]: v }));
+      // не сохранилось — оставляем поле «изменённым», чтобы текст не пропал и можно было нажать «Сохранить»
+      onPatch({ [h]: v }).then((ok) => { if (!ok) setBase((b) => ({ ...b, [h]: prev })); });
+    }
   };
 
   const save = async () => {
@@ -213,7 +230,7 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
           {!row && details}
 
           {status.archived ? (
-            <Reason value={form[F.reason] ?? ''} readonly={readonly} onPick={(v) => quick(F.reason, v)} onType={(v) => set(F.reason, v)}
+            <Reason key={base[F.reason] ?? ''} value={form[F.reason] ?? ''} readonly={readonly} onPick={(v) => quick(F.reason, v)} onType={(v) => set(F.reason, v)}
               onCommit={() => { if ((form[F.reason] ?? '') !== (base[F.reason] ?? '')) quick(F.reason, form[F.reason] ?? ''); }} />
           ) : (
             <label className={'next' + ((form[F.next] || '').trim() ? '' : ' next-empty')}>
