@@ -155,7 +155,7 @@ kbd { font: 500 12px/1 var(--font); color: var(--faint); border: 1px solid var(-
 .ag-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 16px; }
 .ag-text { color: var(--text-2); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .ag-main:hover .ag-title { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
-.ag-actions { display: flex; gap: 2px; flex: none; min-width: 136px; justify-content: flex-end; }
+.ag-actions { align-items: center; display: flex; gap: 2px; flex: none; min-width: 136px; justify-content: flex-end; }
 .act { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; min-width: 32px; padding: 0 8px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 500; transition: background .12s, color .12s; }
 .act:hover { background: var(--raised); color: var(--text); }
 .act-done:hover { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
@@ -359,6 +359,21 @@ kbd { font: 500 12px/1 var(--font); color: var(--faint); border: 1px solid var(-
 .rchip:hover:not(:disabled) { background: var(--raised); color: var(--text); }
 .rchip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
 .rchip:disabled { cursor: default; }
+/* ---------- вопросы и сомнения ---------- */
+.notes { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.notes-head { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+.notes-head span { font-weight: 500; color: var(--muted); }
+.notes-setup p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.note { display: flex; align-items: flex-start; gap: 9px; }
+.note-check { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-top: 6px; border-radius: 6px; border: 1.5px solid var(--faint); color: var(--bg); }
+.note-check[aria-checked="true"] { background: var(--ok); border-color: var(--ok); }
+.note textarea { flex: 1; min-width: 0; resize: none; overflow: hidden; border: 0; outline: 0; background: none; padding: 5px 0; font-size: 16px; line-height: 1.4; color: var(--text); }
+.note.done textarea { color: var(--muted); text-decoration: line-through; }
+.note-add { display: flex; align-items: center; gap: 12px; padding-left: 2px; color: var(--faint); }
+.note-add input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; padding: 7px 0; font-size: 16px; color: var(--text); }
+.note-add input::placeholder { color: var(--faint); }
+.notes:focus-within { border-color: var(--focus); }
+.tag-q { color: var(--focus); background: color-mix(in srgb, var(--focus) 14%, transparent); }
 .kcard-next { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--text); line-height: 1.35; }
 .kcard-next svg { flex: none; margin-top: 3px; color: var(--focus); }
 

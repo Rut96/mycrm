@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BellPlus, Check, ExternalLink, Mail, MessageCircle, Phone, Trash2, X, CalendarCheck, ArrowRight } from 'lucide-react';
+import { BellPlus, Check, ExternalLink, Mail, MessageCircle, Phone, Trash2, X, CalendarCheck, ArrowRight, CircleHelp, CircleAlert } from 'lucide-react';
 import { LinkChips } from '../ui';
+import { Notes } from './Notes';
 import { addReminderToComment, allStatuses, contactLinks, F, REASONS, statusDef, fmtDate, fromISO, urlsIn, humanDate, remindersOf, removeReminderFromComment, Row, tint, toISO, today, Values } from '../model';
 
 type Props = {
@@ -21,7 +22,7 @@ const GROUPS: { title: string; fields: string[] }[] = [
   { title: 'Отклик', fields: [F.date, F.last, F.channel, F.cv] },
   { title: 'Контакт', fields: [F.contact] },
 ];
-const ORDER: string[] = [F.company, F.status, F.comment, F.next, F.reason, ...GROUPS.flatMap((g) => g.fields)];
+const ORDER: string[] = [F.company, F.status, F.comment, F.next, F.reason, F.questions, F.doubts, ...GROUPS.flatMap((g) => g.fields)];
 
 export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPatch, onDelete }: Props) {
   const initial = useMemo<Values>(() => {
@@ -80,6 +81,7 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
   const extra = headers.filter((h) => !ORDER.includes(h));
   const groups = [...GROUPS.map((g) => ({ ...g, fields: g.fields.filter((h) => headers.includes(h)) })), { title: 'Другое', fields: extra }].filter((g) => g.fields.length);
   const statuses = allStatuses(allRows);
+  const noCols = [F.questions, F.doubts].filter((h) => !headers.includes(h));
   const rems = remindersOf({ id: '', values: form }).sort((a, b) => +a.date - +b.date);
   const links = contactLinks(form[F.contact] || '');
   const t = today();
@@ -158,6 +160,29 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
             )}
           </div>
 
+          {headers.includes(F.comment) && (
+            <label className="field wide">
+              <span>{F.comment}</span>
+              <textarea dir="auto" rows={4} ref={autosize} onInput={(e) => autosize(e.currentTarget)} value={form[F.comment] ?? ''} onChange={(e) => set(F.comment, e.target.value)} readOnly={readonly} placeholder="Заметки, детали вакансии…" />
+              <LinkChips text={form[F.comment]} />
+            </label>
+          )}
+
+          {headers.includes(F.questions) && (
+            <Notes title="Что спросить" icon={<CircleHelp size={16} />} placeholder="Новый вопрос" doneTitle="Уже выяснила"
+              value={form[F.questions] ?? ''} readonly={readonly} onChange={(v) => quick(F.questions, v)} />
+          )}
+          {headers.includes(F.doubts) && (
+            <Notes title="Что смущает" icon={<CircleAlert size={16} />} placeholder="Минус или сомнение" doneTitle="Больше не смущает"
+              value={form[F.doubts] ?? ''} readonly={readonly} onChange={(v) => quick(F.doubts, v)} />
+          )}
+          {!readonly && noCols.length > 0 && (
+            <div className="notes notes-setup">
+              <div className="notes-head"><CircleHelp size={16} /> Вопросы и сомнения</div>
+              <p>Чтобы записывать их здесь, добавь в первую строку Google-таблицы, в свободные ячейки справа: {noCols.map((h) => `«${h}»`).join(' и ')}. Потом закрой и снова открой карточку.</p>
+            </div>
+          )}
+
           <section className="rem-box">
             <div className="rem-box-head"><BellPlus size={16} /> Напоминания</div>
             {rems.length === 0 && <div className="muted small">Пока нет</div>}
@@ -185,14 +210,6 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
               </div>
             )}
           </section>
-
-          {headers.includes(F.comment) && (
-            <label className="field wide">
-              <span>{F.comment}</span>
-              <textarea dir="auto" rows={4} ref={autosize} onInput={(e) => autosize(e.currentTarget)} value={form[F.comment] ?? ''} onChange={(e) => set(F.comment, e.target.value)} readOnly={readonly} placeholder="Заметки, детали вакансии…" />
-              <LinkChips text={form[F.comment]} />
-            </label>
-          )}
 
           {groups.map((g) => (
             <fieldset key={g.title} className="fgroup">

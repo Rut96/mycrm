@@ -3,7 +3,7 @@ import { Check, ExternalLink, MessageCircle, CalendarPlus, PhoneCall, Send, Spar
 import {
   addDays, allStatuses, isAbandoned, REASONS, contactLinks, daysBetween, F, fmtDate, humanDate, isArchived, isStale, lastActivity, plural,
   remindersOf, removeReminderFromComment, Reminder, Row, shiftReminder, statusDef, titleOf, today, Values, linkOf } from '../model';
-import { Empty, T } from '../ui';
+import { Empty, QuestionsTag, T } from '../ui';
 
 type Props = {
   rows: Row[];
@@ -163,6 +163,7 @@ function Item({ row, when, text, tone, open, children }: { row: Row; when: strin
         {text && <T className="ag-text">{text}</T>}
       </button>
       <div className="ag-actions">
+        <QuestionsTag row={row} />
         {wa && <a className="act" href={wa.wa} target="_blank" rel="noreferrer" title={`WhatsApp ${wa.label}`}><MessageCircle size={16} /></a>}
         {link && <a className="act" href={link} target="_blank" rel="noreferrer" title="Открыть вакансию"><ExternalLink size={16} /></a>}
         {children}

@@ -17,6 +17,8 @@ export const F = {
   comment: 'Комментарий',
   next: 'Следующий шаг',
   reason: 'Причина отказа',
+  questions: 'Вопросы',
+  doubts: 'Сомнения',
 } as const;
 
 export const REASONS = [
@@ -148,6 +150,19 @@ export function removeReminderFromComment(comment: string, r: Reminder) {
     .replace(new RegExp(`НАПОМИНАНИЕ\\s*[—–-]\\s*${ds.replace(/\./g, '\\.')}[^.\\n]*(\\.\\s*|$)`, 'i'), '')
     .trim();
 }
+
+// ---------- вопросы и сомнения ----------
+/** В ячейке: один пункт на строку, у закрытых пунктов впереди «✓». Можно писать и руками в таблице. */
+export type Note = { text: string; done: boolean };
+export function parseNotes(s?: string): Note[] {
+  return (s || '').split('\n').map((l) => {
+    const line = l.trim();
+    const done = /^[✓✔☑]/.test(line);
+    return { done, text: line.replace(/^([✓✔☑]\s*|[-–—•☐]\s+)/, '') };
+  }).filter((n) => n.text);
+}
+export const formatNotes = (ns: Note[]) => ns.filter((n) => n.text.trim()).map((n) => (n.done ? '✓ ' : '') + n.text.trim()).join('\n');
+export const openQuestions = (r: Row) => parseNotes(r.values[F.questions]).filter((n) => !n.done);
 
 // ---------- контакты ----------
 export type ContactLink = { kind: 'email' | 'phone' | 'url'; label: string; href: string; wa?: string };

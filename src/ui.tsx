@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
-import { ExternalLink } from 'lucide-react';
-import { statusDef, tint, urlsIn } from './model';
+import { CircleHelp, ExternalLink } from 'lucide-react';
+import { openQuestions, Row, statusDef, tint, urlsIn } from './model';
 
 export function StatusPill({ status, small }: { status: string; small?: boolean }) {
   const d = statusDef(status);
@@ -29,6 +29,14 @@ export function Empty({ icon, title, text }: { icon: ReactNode; title: string; t
       {text && <div className="empty-text">{text}</div>}
     </div>
   );
+}
+
+/** Сколько вопросов ещё не выяснено; сами вопросы — в подсказке. */
+export function QuestionsTag({ row }: { row: Row }) {
+  const qs = openQuestions(row);
+  if (!qs.length) return null;
+  const text = 'Спросить:\n' + qs.map((x) => '• ' + x.text).join('\n');
+  return <span className="tag tag-q" title={text} aria-label={text}><CircleHelp size={12} /> {qs.length}</span>;
 }
 
 /** Кликабельные ссылки, найденные в тексте поля: открываются в новой вкладке. */

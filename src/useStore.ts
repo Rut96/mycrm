@@ -16,6 +16,7 @@ export function useStore() {
   const [sync, setSync] = useState<Sync>({ state: 'syncing' });
   const pending = useRef(0);
   const fails = useRef(0);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   const refresh = useCallback(async () => {
     if (pending.current > 0) return; // не затираем оптимистичные правки
@@ -54,8 +55,10 @@ export function useStore() {
       setSnap((s) => ({ ...s, rows: optimistic(s.rows) }));
       setSync((s) => ({ ...s, state: 'syncing' }));
       try {
-        const res = await call();
-        return res;
+        // записи идут строго по очереди: иначе при быстрых правках старое значение может прийти последним
+        const job = queue.current.catch(() => {}).then(call);
+        queue.current = job;
+        return await job;
       } catch (e) {
         setSync({ state: 'error', error: (e as Error).message, at: new Date() });
         throw e;

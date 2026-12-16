@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BellRing, ExternalLink } from 'lucide-react';
 import { allStatuses, F, hostOf, isAbandoned, isArchived, linkOf, humanDate, lastActivity, nextReminder, parseDate, Row, statusDef, tint, titleOf, today } from '../model';
-import { StatusPill, T } from '../ui';
+import { QuestionsTag, StatusPill, T } from '../ui';
 
 type Key = 'company' | 'status' | 'next' | 'date' | 'last' | 'rem';
 const cols: { key: Key; label: string; w?: number }[] = [
@@ -94,6 +94,7 @@ export function TableView({ rows: all, allRows, open, filter, setFilter, searchi
               <StatusPill status={r.values[F.status] || ''} small />
               <span>{r.values[F.date] ? `отклик ${r.values[F.date]}` : 'не отправлено'}</span>
               {rem && <span className={'tag ' + (+rem.date < +t ? 'tag-danger' : +rem.date === +t ? 'tag-accent' : '')}><BellRing size={12} /> {humanDate(rem.date)}</span>}
+              <QuestionsTag row={r} />
               {linkOf(r) && (
                 <a className="card-link" href={linkOf(r)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
                   <ExternalLink size={15} /> вакансия
@@ -129,7 +130,7 @@ export function TableView({ rows: all, allRows, open, filter, setFilter, searchi
                   <T className="td-title">{titleOf(r)}</T>
                   <T className="td-sub">{r.values[F.role]}</T>
                 </td>
-                <td><StatusPill status={r.values[F.status] || ''} small /></td>
+                <td><StatusPill status={r.values[F.status] || ''} small /> <QuestionsTag row={r} /></td>
                 <td className="td-clip td-next">
                   {r.values[F.next]?.trim() ? <T>{r.values[F.next]}</T>
                     : isAbandoned(r) ? <span className="tag tag-quiet">не задан</span>
