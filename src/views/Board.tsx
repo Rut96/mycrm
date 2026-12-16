@@ -1,16 +1,51 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, BellRing, ChevronDown, ExternalLink, Hourglass, MapPin, Wallet } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, BellRing, Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Hourglass, MapPin, Wallet } from 'lucide-react';
 import { allStatuses, F, humanDate, isAbandoned, isStale, linkOf, nextReminder, Row, statusDef, StatusDef, titleOf, today } from '../model';
 import { QuestionsTag, T } from '../ui';
 
 type Props = { rows: Row[]; allRows: Row[]; open: (id: string) => void; move: (id: string, status: string) => void; showArchived: boolean; readonly: boolean };
+
+const ORDER_KEY = 'crm.boardOrder';
+const loadOrder = (): string[] => {
+  try { const v = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+};
+/** Свой порядок колонок; статусы, которых в нём ещё нет, встают сразу после своего соседа по обычному порядку. */
+function applyOrder(all: StatusDef[], order: string[]): StatusDef[] {
+  const out = order.map((n) => all.find((s) => s.name === n)).filter(Boolean) as StatusDef[];
+  if (!out.length) return all;
+  all.forEach((s, i) => {
+    if (out.includes(s)) return;
+    out.splice(i ? out.indexOf(all[i - 1]) + 1 : 0, 0, s);
+  });
+  return out;
+}
 
 export function Board({ rows, allRows, open, move, showArchived, readonly }: Props) {
   const [over, setOver] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const boardRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
-  const cols = allStatuses(allRows).filter((s) => showArchived || !s.archived);
+  const [order, setOrder] = useState<string[]>(loadOrder);
+  const [dragCol, setDragCol] = useState<string | null>(null);
+  const [dropAt, setDropAt] = useState<{ name: string; after: boolean } | null>(null);
+  const [arranging, setArranging] = useState(false);
+  const all = applyOrder(allStatuses(allRows), order);
+  const cols = all.filter((s) => showArchived || !s.archived);
+
+  const placeCol = (name: string, target: string, after: boolean) => {
+    if (name === target) return;
+    const names = all.map((s) => s.name).filter((n) => n !== name);
+    names.splice(names.indexOf(target) + (after ? 1 : 0), 0, name);
+    setOrder(names);
+    localStorage.setItem(ORDER_KEY, JSON.stringify(names));
+  };
+  const shiftCol = (i: number, by: 1 | -1) => {
+    const target = cols[i + by];
+    if (!target) return;
+    placeCol(cols[i].name, target.name, by > 0);
+    // на телефоне остаёмся на той же колонке
+    if (matchMedia('(max-width: 760px)').matches) setTimeout(() => goTo(i + by), 50);
+  };
 
   // мобильная доска: какая колонка сейчас на экране
   const onScroll = () => {
@@ -33,32 +68,62 @@ export function Board({ rows, allRows, open, move, showArchived, readonly }: Pro
     <div className="board-tabs" ref={tabsRef} role="tablist">
       {cols.map((s, i) => {
         const n = rows.filter((r) => statusDef(r.values[F.status] || '').name === s.name).length;
+        if (arranging) return (
+          <span key={s.name} className="btab arranging">
+            <button disabled={i === 0} onClick={() => shiftCol(i, -1)} aria-label={`${s.name}: левее`}><ChevronLeft size={18} /></button>
+            <i style={{ background: s.color }} />{s.name}
+            <button disabled={i === cols.length - 1} onClick={() => shiftCol(i, 1)} aria-label={`${s.name}: правее`}><ChevronRight size={18} /></button>
+          </span>
+        );
         return (
           <button key={s.name} role="tab" aria-selected={i === active} className={'btab' + (i === active ? ' on' : '')} onClick={() => goTo(i)}>
             <i style={{ background: s.color }} />{s.name}<b>{n}</b>
           </button>
         );
       })}
+      <button className="btab btab-arrange" onClick={() => setArranging((x) => !x)}>
+        {arranging ? <><Check size={15} /> Готово</> : <><ArrowLeftRight size={15} /> Порядок</>}
+      </button>
     </div>
     <div className="board" ref={boardRef} onScroll={onScroll}>
-      {cols.map((s) => {
+      {cols.map((s, i) => {
         const items = rows.filter((r) => statusDef(r.values[F.status] || '').name === s.name);
         return (
           <div
             key={s.name}
-            className={'col' + (over === s.name ? ' col-over' : '')}
-            onDragOver={(e) => { if (!readonly) { e.preventDefault(); setOver(s.name); } }}
+            className={'col' + (over === s.name ? ' col-over' : '') + (dragCol === s.name ? ' col-dragged' : '')
+              + (dropAt?.name === s.name && dragCol !== s.name ? (dropAt.after ? ' drop-after' : ' drop-before') : '')}
+            onDragOver={(e) => {
+              if (dragCol) {
+                e.preventDefault();
+                const box = e.currentTarget.getBoundingClientRect();
+                const after = e.clientX > box.left + box.width / 2;
+                if (dropAt?.name !== s.name || dropAt.after !== after) setDropAt({ name: s.name, after });
+              } else if (!readonly) { e.preventDefault(); setOver(s.name); }
+            }}
             onDragLeave={() => setOver(null)}
             onDrop={(e) => {
               e.preventDefault();
               setOver(null);
+              if (dragCol) {
+                const box = e.currentTarget.getBoundingClientRect();
+                placeCol(dragCol, s.name, e.clientX > box.left + box.width / 2);
+                setDragCol(null); setDropAt(null);
+                return;
+              }
               const id = e.dataTransfer.getData('text/plain');
               if (id) move(id, s.name === 'Без статуса' ? '' : s.name);
             }}
           >
-            <div className="col-head">
+            <div className="col-head" draggable title="Перетащи, чтобы поменять колонки местами"
+              onDragStart={(e) => { e.dataTransfer.setData('text/x-column', s.name); e.dataTransfer.effectAllowed = 'move'; setDragCol(s.name); }}
+              onDragEnd={() => { setDragCol(null); setDropAt(null); }}>
               <i style={{ background: s.color }} />
               <span>{s.name}</span>
+              <span className="col-shift">
+                <button disabled={i === 0} onClick={() => shiftCol(i, -1)} title="Левее" aria-label={`${s.name}: левее`}><ChevronLeft size={16} /></button>
+                <button disabled={i === cols.length - 1} onClick={() => shiftCol(i, 1)} title="Правее" aria-label={`${s.name}: правее`}><ChevronRight size={16} /></button>
+              </span>
               <b>{items.length}</b>
             </div>
             <div className="col-body">
