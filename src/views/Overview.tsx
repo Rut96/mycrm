@@ -36,7 +36,7 @@ export function Overview({ rows, open, patch, goStatus, readonly }: Props) {
   const rmax = Math.max(1, ...reasonCounts.map((x) => x.n));
 
   const sent = rows.filter((r) => (r.values[F.status] || '').toLowerCase() !== 'хочу отправить');
-  const answered = rows.filter((r) => ['получен ответ', 'собеседование', 'оффер'].includes((r.values[F.status] || '').toLowerCase()));
+  const answered = rows.filter((r) => ['Получен ответ', 'Собеседование / экзамен', 'Получено предложение'].includes(statusDef(r.values[F.status] || '').name));
   const statuses = allStatuses(rows)
     .map((s) => ({ ...s, n: rows.filter((r) => statusDef(r.values[F.status] || '').name === s.name).length }))
     .filter((s) => s.n > 0);

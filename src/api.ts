@@ -87,9 +87,24 @@ async function addSafe(values: Values): Promise<{ id: string }> {
   }
 }
 
+/** Когда таблица отклоняет значение, Google отдаёт страницу без CORS, и браузер видит «сбой сети». Отличаем одно от другого чтением. */
+async function updateSafe(id: string, values: Values) {
+  try {
+    return await post({ action: 'update', id, values });
+  } catch (e) {
+    if ((e as Error).message !== NET_ERR) throw e;
+    let snap: Snapshot;
+    try { snap = await fetchAll(); } catch { throw e; }
+    const row = snap.rows.find((r) => r.id === id);
+    const missed = Object.keys(values).filter((h) => (row?.values[h] ?? '') !== values[h]);
+    if (row && !missed.length) return { ok: true }; // запись дошла, потерялся только ответ
+    throw new Error(`таблица не приняла ${missed.map((h) => `«${h}: ${values[h].slice(0, 40)}»`).join(', ')}. Проверь, есть ли такое значение в выпадающем списке этой колонки`);
+  }
+}
+
 export const api = {
   add: addSafe,
-  update: (id: string, values: Values) => post({ action: 'update', id, values }),
+  update: updateSafe,
   remove: (id: string) => post({ action: 'delete', id }),
 };
 

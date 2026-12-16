@@ -37,23 +37,30 @@ export const REASONS = [
 
 export const DEFAULT_HEADERS = Object.values(F);
 
-export type StatusDef = { name: string; color: string; bg: string; archived?: boolean };
+export type StatusDef = { name: string; color: string; bg: string; archived?: boolean; aliases?: string[] };
 
+// Названия должны буквально совпадать с выпадающим списком в колонке «Статус» таблицы: другие значения она отклоняет.
 export const STATUSES: StatusDef[] = [
   { name: 'Хочу отправить', color: '#c4cee0', bg: '' },
+  { name: 'Сообщение отправлено', color: '#a99bff', bg: '' },
   { name: 'Резюме отправлено', color: '#6fa8ff', bg: '' },
   { name: 'Нужно написать повторно', color: '#f0b24a', bg: '' },
   { name: 'Получен ответ', color: '#4fd1b5', bg: '' },
-  { name: 'Собеседование', color: '#f283c6', bg: '' },
-  { name: 'Оффер', color: '#7ddc84', bg: '' },
-  { name: 'Отказ', color: '#ff7a6b', bg: '', archived: true },
+  { name: 'Собеседование / экзамен', color: '#f283c6', bg: '', aliases: ['Собеседование'] },
+  { name: 'Получено предложение', color: '#7ddc84', bg: '', aliases: ['Оффер'] },
+  { name: 'Отказ работодателя', color: '#ff7a6b', bg: '', archived: true, aliases: ['Отказ'] },
   { name: 'Сама отказалась', color: '#97a2b8', bg: '', archived: true },
 ];
 
 const FALLBACK: StatusDef = { name: '', color: '#97a2b8', bg: '' };
 
+const knownStatus = (name: string) => {
+  const n = name.trim().toLowerCase();
+  return STATUSES.find((s) => [s.name, ...(s.aliases ?? [])].some((x) => x.toLowerCase() === n));
+};
+
 export function statusDef(name: string): StatusDef {
-  return STATUSES.find((s) => s.name.toLowerCase() === name.trim().toLowerCase()) ?? { ...FALLBACK, name: name || 'Без статуса' };
+  return knownStatus(name) ?? { ...FALLBACK, name: name || 'Без статуса' };
 }
 
 /** Все статусы: известные + встреченные в данных. */
@@ -61,7 +68,7 @@ export function allStatuses(rows: Row[]): StatusDef[] {
   const extra = new Set<string>();
   for (const r of rows) {
     const s = (r.values[F.status] || '').trim();
-    if (!STATUSES.some((d) => d.name.toLowerCase() === s.toLowerCase())) extra.add(s);
+    if (!knownStatus(s)) extra.add(s);
   }
   return [...STATUSES, ...[...extra].map((n) => ({ ...FALLBACK, name: n || 'Без статуса' }))];
 }
@@ -70,7 +77,7 @@ export const isArchived = (r: Row) => !!statusDef(r.values[F.status] || '').arch
 
 /** Активная вакансия без следующего шага — «брошенная». */
 export const isAbandoned = (r: Row) =>
-  !isArchived(r) && (r.values[F.status] || '').toLowerCase() !== 'оффер' && !(r.values[F.next] || '').trim();
+  !isArchived(r) && statusDef(r.values[F.status] || '').name !== 'Получено предложение' && !(r.values[F.next] || '').trim();
 
 // ---------- даты ----------
 export function parseDate(s?: string): Date | null {
@@ -135,7 +142,7 @@ export function lastActivity(row: Row): Date | null {
 /** Отправлено давно, а ответа нет — пора напомнить о себе. */
 export function isStale(row: Row, days = 7): boolean {
   const s = (row.values[F.status] || '').toLowerCase();
-  if (!['резюме отправлено', 'нужно написать повторно'].includes(s)) return false;
+  if (!['сообщение отправлено', 'резюме отправлено', 'нужно написать повторно'].includes(s)) return false;
   const la = lastActivity(row);
   return !!la && daysBetween(la, today()) >= days;
 }
