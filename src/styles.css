@@ -77,11 +77,21 @@ kbd { font: 500 12px/1 var(--font); color: var(--faint); border: 1px solid var(-
 .main { min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line-soft); }
 .topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 20px 32px 16px; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(12px); }
 .topbar h1 { margin: 0 auto 0 0; font: var(--display-w) 26px/1.2 var(--display); letter-spacing: var(--display-ls); }
+.topbar h1:has(+ .total) { margin-right: 0; }
+.search { min-width: 150px; }
+.search input { min-width: 0; }
+.topbar .btn, .total { flex: none; }
+@media (min-width: 761px) { .topbar h1 { white-space: nowrap; flex: none; } }
+@media (min-width: 761px) and (max-width: 1180px) { .topbar { flex-wrap: wrap; } .search { flex: 1 1 200px; } }
+.total { margin: 0 auto 0 6px; padding: 5px 11px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-size: 14px; white-space: nowrap; }
+.total b { color: var(--text); font-weight: 600; }
 .topbar-hero { padding-top: 34px; }
 .topbar-hero h1 { font-size: 36px; letter-spacing: var(--display-ls); }
 .search { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0 8px 0 12px; width: min(300px, 36vw); color: var(--muted); transition: border-color .15s; }
 .search:focus-within { border-color: var(--focus); }
 .search input { border: 0; outline: 0; background: none; padding: 9px 0; width: 100%; color: var(--text); }
+.search-clear { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; flex: none; color: var(--muted); }
+.search-clear:hover { background: var(--raised); color: var(--text); }
 .search input::placeholder { color: var(--faint); }
 .content { padding: 8px 32px 48px; flex: 1; min-width: 0; }
 
@@ -307,6 +317,7 @@ kbd { font: 500 12px/1 var(--font); color: var(--faint); border: 1px solid var(-
   .topbar, .topbar-hero { padding: 16px 16px 12px; flex-wrap: wrap; backdrop-filter: none; background: var(--bg); }
   .topbar h1, .topbar-hero h1 { font-size: 22px; }
   .search { order: 5; width: 100%; }
+  .total { margin-left: 0; }
   .search kbd { display: none; }
   .topbar .btn-primary { position: fixed; z-index: 11; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); width: 54px; height: 54px; border-radius: 18px; justify-content: center; padding: 0; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
   .topbar .btn-primary svg { width: 22px; height: 22px; }

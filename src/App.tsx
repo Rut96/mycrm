@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Columns3, LayoutDashboard, Plus, RefreshCw, Search, Settings as Gear, Table2, TriangleAlert, Check } from 'lucide-react';
+import { Archive, Columns3, LayoutDashboard, Plus, RefreshCw, Search, Settings as Gear, Table2, TriangleAlert, Check, X } from 'lucide-react';
 import { useStore } from './useStore';
 import { getConfig } from './api';
-import { isArchived, longToday, matches, Values } from './model';
+import { isArchived, longToday, matches, plural, Values } from './model';
 import { Overview } from './views/Overview';
 import { Board } from './views/Board';
 import { TableView } from './views/TableView';
@@ -24,6 +24,7 @@ export default function App() {
   const [q, setQ] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const [searchStatus, setSearchStatus] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | 'new' | null>(null);
   const [settings, setSettings] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -50,7 +51,12 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Пока в поиске есть текст, на любом экране показываем результаты по всем вакансиям, включая отказы
+  const searching = !!q.trim();
+  const search = (text: string) => { setQ(text); setSearchStatus(null); };
+
   const go = (v: View) => {
+    search('');
     localStorage.setItem('crm.view', v);
     if (v === view) return;
     history.pushState({ view: v } as Nav, '');
@@ -82,8 +88,8 @@ export default function App() {
   }, [openId, settings, readonly]);
 
   const filtered = useMemo(
-    () => store.rows.filter((r) => matches(r, q) && (showArchived || view === 'overview' || !isArchived(r) || (statusFilter && view === 'table'))),
-    [store.rows, q, showArchived, view, statusFilter],
+    () => store.rows.filter((r) => matches(r, q) && (searching || view !== 'board' || showArchived || !isArchived(r))),
+    [store.rows, q, searching, showArchived, view],
   );
 
   const openRow = openId && openId !== 'new' ? store.rows.find((r) => r.id === openId) ?? null : null;
@@ -95,7 +101,8 @@ export default function App() {
     } catch (e) { toast('Не сохранилось: ' + (e as Error).message, true); }
   };
 
-  const title = view === 'overview' ? longToday() : NAV.find((n) => n.id === view)!.label;
+  const total = store.rows.length;
+  const title = searching ? 'Поиск' : view === 'overview' ? longToday() : NAV.find((n) => n.id === view)!.label;
 
   return (
     <div className="app">
@@ -118,14 +125,20 @@ export default function App() {
       </aside>
 
       <main className="main">
-        <header className={'topbar' + (view === 'overview' ? ' topbar-hero' : '')}>
+        <header className={'topbar' + (view === 'overview' && !searching ? ' topbar-hero' : '')}>
           <h1>{title}</h1>
+          {total > 0 && (
+            <span className="total" title="Все строки таблицы, включая отказы">
+              Всего <b>{total}</b> {plural(total, 'вакансия', 'вакансии', 'вакансий')}
+            </span>
+          )}
           <div className="search">
             <Search size={16} />
-            <input ref={searchRef} placeholder="Поиск" value={q} onChange={(e) => setQ(e.target.value)} />
-            <kbd>/</kbd>
+            <input ref={searchRef} placeholder="Поиск по всем" aria-label="Поиск по всем вакансиям" value={q} onChange={(e) => search(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') { search(''); e.currentTarget.blur(); } }} />
+            {q ? <button className="search-clear" onClick={() => { search(''); searchRef.current?.focus(); }} title="Очистить поиск" aria-label="Очистить поиск"><X size={15} /></button> : <kbd>/</kbd>}
           </div>
-          {view === 'board' && (
+          {view === 'board' && !searching && (
             <button className={'btn btn-ghost toggle' + (showArchived ? ' on' : '')} onClick={() => setShowArchived((s) => !s)} title="Показать или скрыть вакансии с отказом">
               <Archive size={15} /> <span>{showArchived ? 'Скрыть отказы' : 'Отказы'}</span>
             </button>
@@ -149,6 +162,8 @@ export default function App() {
         <div className="content">
           {!store.loaded ? (
             <div className="skeleton-grid">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton" />)}</div>
+          ) : searching ? (
+            <TableView key="search" searching rows={filtered} allRows={store.rows} open={openDrawer} filter={searchStatus} setFilter={setSearchStatus} />
           ) : view === 'overview' ? (
             <Overview rows={filtered} open={openDrawer} readonly={readonly}
               patch={(id, v) => patch(id, v)}

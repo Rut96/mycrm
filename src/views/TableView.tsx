@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BellRing, ExternalLink } from 'lucide-react';
-import { allStatuses, F, hostOf, isAbandoned, linkOf, humanDate, lastActivity, nextReminder, parseDate, Row, statusDef, tint, titleOf, today } from '../model';
+import { allStatuses, F, hostOf, isAbandoned, isArchived, linkOf, humanDate, lastActivity, nextReminder, parseDate, Row, statusDef, tint, titleOf, today } from '../model';
 import { StatusPill, T } from '../ui';
 
 type Key = 'company' | 'status' | 'next' | 'date' | 'last' | 'rem';
@@ -13,10 +13,12 @@ const cols: { key: Key; label: string; w?: number }[] = [
   { key: 'rem', label: 'Напоминание', w: 130 },
 ];
 
-type Props = { rows: Row[]; allRows: Row[]; open: (id: string) => void; filter: string | null; setFilter: (s: string | null) => void };
+type Props = { rows: Row[]; allRows: Row[]; open: (id: string) => void; filter: string | null; setFilter: (s: string | null) => void; searching?: boolean };
 
-export function TableView({ rows: all, allRows, open, filter, setFilter }: Props) {
-  const rows = filter ? all.filter((r) => statusDef(r.values[F.status] || '').name === filter) : all;
+export function TableView({ rows: all, allRows, open, filter, setFilter, searching }: Props) {
+  // без фильтра отказы не показываем (они доступны своими чипами), а в поиске показываем всё найденное
+  const base = searching ? all : all.filter((r) => !isArchived(r));
+  const rows = filter ? all.filter((r) => statusDef(r.values[F.status] || '').name === filter) : base;
   const chips = allStatuses(allRows).map((s) => ({ ...s, n: all.filter((r) => statusDef(r.values[F.status] || '').name === s.name).length })).filter((s) => s.n > 0 || s.name === filter);
   const [sort, setSort] = useState<{ key: Key; dir: 1 | -1 }>({ key: 'last', dir: -1 });
   const t = today();
@@ -64,7 +66,7 @@ export function TableView({ rows: all, allRows, open, filter, setFilter }: Props
   return (
     <>
     <div className="chips" ref={chipsRef}>
-      <button className={'chip' + (!filter ? ' on' : '')} onClick={() => setFilter(null)}>Все <b>{all.length}</b></button>
+      <button className={'chip' + (!filter ? ' on' : '')} onClick={() => setFilter(null)}>{searching ? 'Все найденные' : 'В работе'} <b>{base.length}</b></button>
       {chips.map((s) => (
         <button key={s.name} className={'chip' + (filter === s.name ? ' on' : '')} onClick={() => setFilter(filter === s.name ? null : s.name)} data-name={s.name}
           style={filter === s.name ? { background: tint(s.color, 22), color: s.color, borderColor: tint(s.color, 40) } : undefined}>
