@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BellPlus, Check, ExternalLink, Mail, MessageCircle, Phone, Trash2, X, CalendarCheck, ArrowRight, CircleHelp, CircleAlert } from 'lucide-react';
+import { BellPlus, Check, ExternalLink, Mail, MessageCircle, Phone, Trash2, X, CalendarCheck, ArrowRight, CircleHelp, CircleAlert, ChevronDown, AlignLeft, Link2 } from 'lucide-react';
 import { LinkChips } from '../ui';
 import { Notes } from './Notes';
-import { addReminderToComment, allStatuses, contactLinks, F, REASONS, statusDef, fmtDate, fromISO, urlsIn, humanDate, remindersOf, removeReminderFromComment, Row, tint, toISO, today, Values } from '../model';
+import { addReminderToComment, allStatuses, contactLinks, F, REASONS, statusDef, fmtDate, fromISO, parseDate, urlsIn, humanDate, remindersOf, removeReminderFromComment, Row, tint, toISO, today, Values } from '../model';
 
 type Props = {
   row: Row | null; // null = новая
@@ -22,7 +22,7 @@ const GROUPS: { title: string; fields: string[] }[] = [
   { title: 'Отклик', fields: [F.date, F.last, F.channel, F.cv] },
   { title: 'Контакт', fields: [F.contact] },
 ];
-const ORDER: string[] = [F.company, F.status, F.comment, F.next, F.reason, F.questions, F.doubts, ...GROUPS.flatMap((g) => g.fields)];
+const ORDER: string[] = [F.company, F.status, F.comment, F.next, F.reason, F.questions, F.doubts, F.format, ...GROUPS.flatMap((g) => g.fields)];
 
 export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPatch, onDelete }: Props) {
   const initial = useMemo<Values>(() => {
@@ -37,6 +37,7 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
   const [saving, setSaving] = useState(false);
   const [remDate, setRemDate] = useState('');
   const [remText, setRemText] = useState('');
+  const [more, setMore] = useState(false);
   useEffect(() => { setForm(initial); setBase(initial); }, [initial]);
 
   const changed = useMemo(() => {
@@ -86,6 +87,52 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
   const links = contactLinks(form[F.contact] || '');
   const t = today();
 
+  const status = statusDef(form[F.status] || '');
+  const jobUrl = urlsIn(form[F.link])[0];
+  const dates = [
+    form[F.date] && `отклик ${form[F.date]}`,
+    parseDate(form[F.last]) && `контакт ${humanDate(parseDate(form[F.last]))}`,
+  ].filter(Boolean).join(' · ');
+  // телефон и почта уже есть кнопками — здесь оставляем только имя
+  const person = links.reduce((x, l) => x.replace(l.label, ''), form[F.contact] || '').replace(/^[\s;,—–-]+|[\s;,—–-]+$/g, '');
+  const facts = [
+    { label: 'График', field: F.schedule, text: form[F.schedule] },
+    { label: 'Зарплата', field: F.salary, text: form[F.salary] },
+    { label: 'Где', field: F.location, text: form[F.location] },
+    { label: 'Контакт', field: F.contact, text: person },
+  ].filter((f) => f.text?.trim());
+  const editField = (h: string) => {
+    setMore(true);
+    setTimeout(() => {
+      const el = document.querySelector<HTMLInputElement>(`.drawer [data-field="${h}"]`);
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 50);
+  };
+
+  const details = (
+    <div className="details">
+          {groups.map((g) => (
+            <fieldset key={g.title} className="fgroup">
+              <legend>{g.title}</legend>
+              <div className="fields">
+                {g.fields.map((h) => (
+                  <label key={h} className={'field' + (WIDE.includes(h) ? ' wide' : '')}>
+                    <span>{h}</span>
+                    {DATE_FIELDS.includes(h) ? (
+                      <input type="date" value={toISO(form[h])} onChange={(e) => set(h, fromISO(e.target.value))} readOnly={readonly} />
+                    ) : (
+                      <input data-field={h} dir="ltr" value={form[h] ?? ''} onChange={(e) => set(h, e.target.value)} readOnly={readonly} inputMode={h === F.link ? 'url' : undefined} />
+                    )}
+                    {!DATE_FIELDS.includes(h) && <LinkChips text={form[h]} />}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+    </div>
+  );
+
   return (
     <div className="drawer-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <aside className="drawer" role="dialog">
@@ -103,69 +150,95 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
               readOnly={readonly}
               autoFocus={!row}
             />
-            <div className="drawer-sub">
-              {form[F.role] && <bdi dir="ltr" className="drawer-role">{form[F.role]}</bdi>}
-              {urlsIn(form[F.link]).slice(0, 1).map((u) => (
-                <a key={u.href} className="link-chip" href={u.href} target="_blank" rel="noreferrer"><ExternalLink size={14} />Открыть вакансию · {u.label}</a>
-              ))}
+            {form[F.role] && <bdi dir="ltr" className="drawer-role">{form[F.role]}</bdi>}
+            {headers.includes(F.format) ? ((form[F.format] || !readonly) && (
+              <textarea className="drawer-format" dir="auto" rows={1} ref={autosize} aria-label="Формат работы" readOnly={readonly}
+                placeholder="Фултайм или парттайм · дом или офис · где"
+                value={form[F.format] ?? ''} onChange={(e) => set(F.format, e.target.value.replace(/\n/g, ' '))}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur(); } }}
+                onBlur={() => { if (row && !readonly && (form[F.format] ?? '') !== (base[F.format] ?? '')) quick(F.format, form[F.format] ?? ''); }} />
+            )) : !readonly && (
+              <div className="muted small format-setup">Чтобы писать здесь формат работы, добавь в таблицу колонку «{F.format}»</div>
+            )}
+            <div className="status-line">
+              <label className="status-select" style={{ background: tint(status.color, 18), color: status.color, borderColor: tint(status.color, 40) }}>
+                <i style={{ background: status.color }} />
+                <span>{status.name}</span>
+                {!readonly && <ChevronDown size={15} />}
+                <select aria-label="Статус" disabled={readonly} value={status.name} onChange={(e) => quick(F.status, e.target.value === 'Без статуса' ? '' : e.target.value)}>
+                  {[...new Set([...statuses.map((x) => x.name), status.name])].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+              {dates && <span className="muted small">{dates}</span>}
+              {!readonly && row && form[F.last] !== fmtDate(t) && (
+                <button className="mark-contact" title="Поставить сегодняшнюю дату в «Последний контакт»" onClick={() => quick(F.last, fmtDate(t))}><CalendarCheck size={14} /> Отметить контакт</button>
+              )}
             </div>
           </div>
           <button className="icon-btn" onClick={close} title="Закрыть (Esc)"><X size={18} /></button>
         </header>
 
         <div className="drawer-body">
-          <div className="status-chips" role="radiogroup" aria-label="Статус">
-            {statuses.map((s) => {
-              const on = (form[F.status] || 'Без статуса').toLowerCase() === s.name.toLowerCase();
-              return (
-                <button key={s.name} role="radio" aria-checked={on} disabled={readonly} className={'schip' + (on ? ' on' : '')}
-                  style={on ? { background: tint(s.color, 20), color: s.color, borderColor: tint(s.color, 45) } : undefined}
-                  onClick={() => quick(F.status, s.name === 'Без статуса' ? '' : s.name)}>
-                  {on && <i style={{ background: s.color }} />}{s.name}
-                </button>
-              );
-            })}
-          </div>
-
-          {statusDef(form[F.status] || '').archived ? (
-            <div className="reason">
-              <div className="reason-head">Почему не сложилось</div>
-              <div className="reason-chips">
-                {REASONS.map((r) => (
-                  <button key={r} disabled={readonly} className={'rchip' + (form[F.reason] === r ? ' on' : '')}
-                    onClick={() => quick(F.reason, form[F.reason] === r ? '' : r)}>{r}</button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <label className={'next' + ((form[F.next] || '').trim() ? '' : ' next-empty')}>
-              <span><ArrowRight size={15} /> Следующий шаг</span>
-              <input dir="ltr" value={form[F.next] ?? ''} onChange={(e) => set(F.next, e.target.value)} readOnly={readonly}
-                placeholder="Что дальше? Например: написать Роману в четверг"
-                onBlur={() => { if (row && !readonly && (form[F.next] ?? '') !== (base[F.next] ?? '')) quick(F.next, form[F.next] ?? ''); }} />
-            </label>
-          )}
-
+          {/* то, что нужно под рукой, когда позвонили: вакансия, связь, условия */}
           <div className="quick">
+            {jobUrl && (
+              <a className="btn btn-link" href={jobUrl.href} target="_blank" rel="noreferrer" title={jobUrl.label}><ExternalLink size={15} />Открыть вакансию</a>
+            )}
+            {!jobUrl && row && !readonly && (
+              <button className="btn btn-ghost" onClick={() => editField(F.link)}><Link2 size={15} />Добавить ссылку</button>
+            )}
             {links.map((l) => l.kind === 'email' ? (
-              <a key={l.href} className="btn btn-soft" href={l.href}><Mail size={15} />{l.label}</a>
+              <a key={l.href} className="btn btn-soft" href={l.href}><Mail size={15} /><span className="btn-text">{l.label}</span></a>
             ) : (
               <span key={l.href} className="contact-pair">
                 <a className="btn btn-soft" href={l.href}><Phone size={15} />{l.label}</a>
                 <a className="btn btn-soft btn-wa" href={l.wa} target="_blank" rel="noreferrer"><MessageCircle size={15} />WhatsApp</a>
               </span>
             ))}
-            {!readonly && row && (
-              <button className="btn btn-soft" onClick={() => quick(F.last, fmtDate(t))}><CalendarCheck size={15} /> Был контакт сегодня</button>
-            )}
           </div>
 
-          {headers.includes(F.comment) && (
-            <label className="field wide">
-              <span>{F.comment}</span>
-              <textarea dir="auto" rows={4} ref={autosize} onInput={(e) => autosize(e.currentTarget)} value={form[F.comment] ?? ''} onChange={(e) => set(F.comment, e.target.value)} readOnly={readonly} placeholder="Заметки, детали вакансии…" />
-              <LinkChips text={form[F.comment]} />
+          {row && facts.length > 0 && (
+            <div className="facts">
+              {facts.map((f) => (
+                <button key={f.field} onClick={() => editField(f.field)} title="Изменить">
+                  <span>{f.label}</span><bdi dir="auto" className={/^(не указан|не уточн|неизвестн|уточнить$)/i.test(f.text.trim()) ? 'unknown' : ''}>{f.text}</bdi>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!row && details}
+
+          {status.archived ? (
+            <label className="next reason">
+              <span>Почему не сложилось</span>
+              <span className="reason-value">
+                <span className={form[F.reason] ? '' : 'unknown'}>{form[F.reason] || 'Выбрать причину'}</span>
+                {!readonly && <ChevronDown size={15} />}
+                <select aria-label="Почему не сложилось" disabled={readonly} value={form[F.reason] ?? ''} onChange={(e) => quick(F.reason, e.target.value)}>
+                  <option value="">Без причины</option>
+                  {[...new Set([...REASONS, form[F.reason]])].filter(Boolean).map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+              </span>
             </label>
+          ) : (
+            <label className={'next' + ((form[F.next] || '').trim() ? '' : ' next-empty')}>
+              <span><ArrowRight size={15} /> Следующий шаг</span>
+              <textarea dir="auto" rows={1} ref={autosize} value={form[F.next] ?? ''} onChange={(e) => set(F.next, e.target.value)} readOnly={readonly}
+                placeholder="Что дальше?"
+                onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur(); } }}
+                onBlur={() => { if (row && !readonly && (form[F.next] ?? '') !== (base[F.next] ?? '')) quick(F.next, form[F.next] ?? ''); }} />
+            </label>
+          )}
+
+          {headers.includes(F.comment) && (
+            <section className="sec">
+              <label className="sec-comment">
+                <span className="notes-head"><AlignLeft size={16} /> Комментарий</span>
+                <textarea dir="auto" rows={2} ref={autosize} value={form[F.comment] ?? ''} onChange={(e) => set(F.comment, e.target.value)} readOnly={readonly} placeholder="Заметки, детали вакансии…" />
+              </label>
+              <LinkChips text={form[F.comment]} />
+            </section>
           )}
 
           {headers.includes(F.questions) && (
@@ -211,24 +284,12 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
             )}
           </section>
 
-          {groups.map((g) => (
-            <fieldset key={g.title} className="fgroup">
-              <legend>{g.title}</legend>
-              <div className="fields">
-                {g.fields.map((h) => (
-                  <label key={h} className={'field' + (WIDE.includes(h) ? ' wide' : '')}>
-                    <span>{h}</span>
-                    {DATE_FIELDS.includes(h) ? (
-                      <input type="date" value={toISO(form[h])} onChange={(e) => set(h, fromISO(e.target.value))} readOnly={readonly} />
-                    ) : (
-                      <input dir="ltr" value={form[h] ?? ''} onChange={(e) => set(h, e.target.value)} readOnly={readonly} inputMode={h === F.link ? 'url' : undefined} />
-                    )}
-                    {!DATE_FIELDS.includes(h) && <LinkChips text={form[h]} />}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          ))}
+          {row && (
+            <details className="more" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
+              <summary><ChevronDown size={16} /> Все поля вакансии</summary>
+              {details}
+            </details>
+          )}
         </div>
 
         {!readonly && (

@@ -85,6 +85,7 @@ export function TableView({ rows: all, allRows, open, filter, setFilter, searchi
           <li key={r.id} className="mcard" style={{ ['--c' as string]: s.color }} onClick={() => open(r.id)}>
             <T className="mcard-title">{titleOf(r)}</T>
             {r.values[F.role] && <T className="mcard-role">{r.values[F.role]}</T>}
+            {r.values[F.format] && <T className="format">{r.values[F.format]}</T>}
             <div className="mcard-next">
               {r.values[F.next]?.trim() ? <T>{r.values[F.next]}</T>
                 : isAbandoned(r) ? <span className="tag tag-quiet">нет следующего шага</span>
@@ -129,6 +130,7 @@ export function TableView({ rows: all, allRows, open, filter, setFilter, searchi
                 <td className="td-main">
                   <T className="td-title">{titleOf(r)}</T>
                   <T className="td-sub">{r.values[F.role]}</T>
+                  {r.values[F.format] && <T className="format">{r.values[F.format]}</T>}
                 </td>
                 <td><StatusPill status={r.values[F.status] || ''} small /> <QuestionsTag row={r} /></td>
                 <td className="td-clip td-next">

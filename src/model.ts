@@ -19,6 +19,7 @@ export const F = {
   reason: 'Причина отказа',
   questions: 'Вопросы',
   doubts: 'Сомнения',
+  format: 'Формат',
 } as const;
 
 export const REASONS = [

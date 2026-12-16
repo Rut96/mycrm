@@ -91,6 +91,7 @@ function Card({ row, s, open, readonly, statuses, move }: { row: Row; s: StatusD
     >
       <T className="kcard-title">{titleOf(row)}</T>
       {v[F.role] && <T className="kcard-role">{v[F.role]}</T>}
+      {v[F.format] && <T className="format">{v[F.format]}</T>}
       <div className="kcard-meta">
         {v[F.location] && <span><MapPin size={13} /><T>{v[F.location]}</T></span>}
         {v[F.salary] && !/не указ/i.test(v[F.salary]) && <span><Wallet size={13} /><T>{v[F.salary]}</T></span>}
