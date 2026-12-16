@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BellPlus, Check, ExternalLink, Mail, MessageCircle, Phone, Trash2, X, CalendarCheck, ArrowRight, CircleHelp, CircleAlert, ChevronDown, AlignLeft, Link2 } from 'lucide-react';
+import { BellPlus, Check, ExternalLink, Mail, MessageCircle, Phone, Trash2, X, CalendarCheck, ArrowRight, CircleHelp, CircleAlert, ChevronDown, AlignLeft, Link2, Copy } from 'lucide-react';
 import { LinkChips } from '../ui';
 import { Notes } from './Notes';
-import { addReminderToComment, allStatuses, contactLinks, F, REASONS, statusDef, fmtDate, fromISO, parseDate, urlsIn, humanDate, remindersOf, removeReminderFromComment, Row, tint, toISO, today, Values } from '../model';
+import { addReminderToComment, allStatuses, contactLinks, F, REASONS, statusDef, fmtDate, fromISO, parseDate, urlsIn, humanDate, remindersOf, removeReminderFromComment, Row, rowToText, tint, toISO, today, Values } from '../model';
 
 type Props = {
   row: Row | null; // null = новая
@@ -175,7 +175,10 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
               )}
             </div>
           </div>
-          <button className="icon-btn" onClick={close} title="Закрыть (Esc)"><X size={18} /></button>
+          <span className="head-actions">
+            {row && <CopyButton text={() => rowToText(form, headers)} />}
+            <button className="icon-btn" onClick={close} title="Закрыть (Esc)" aria-label="Закрыть"><X size={18} /></button>
+          </span>
         </header>
 
         <div className="drawer-body">
@@ -300,6 +303,34 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
         )}
       </aside>
     </div>
+  );
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* нет доступа или не https — пробуем старым способом */ }
+  const el = document.createElement('textarea');
+  el.value = text;
+  el.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(el);
+  el.select();
+  const ok = document.execCommand('copy');
+  el.remove();
+  return ok;
+}
+
+function CopyButton({ text }: { text: () => string }) {
+  const [state, setState] = useState<'ok' | 'fail' | null>(null);
+  useEffect(() => {
+    if (!state) return;
+    const t = setTimeout(() => setState(null), 2000);
+    return () => clearTimeout(t);
+  }, [state]);
+  return (
+    <button className={'icon-btn copy-btn' + (state ? ' ' + state : '')} title="Скопировать всю информацию о вакансии" aria-label="Скопировать всю информацию о вакансии"
+      onClick={async () => setState((await copyText(text())) ? 'ok' : 'fail')}>
+      {state === 'ok' ? <Check size={17} /> : <Copy size={17} />}
+      <span role="status">{state === 'ok' ? 'Скопировано' : state === 'fail' ? 'Не получилось' : ''}</span>
+    </button>
   );
 }
 

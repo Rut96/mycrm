@@ -243,6 +243,12 @@ kbd { font: 500 12px/1 var(--font); color: var(--faint); border: 1px solid var(-
 .drawer-head h2 { margin: 0; font: var(--display-w) 20px/1.3 var(--display); }
 .drawer-title { width: 100%; resize: none; overflow: hidden; display: block; border: 0; outline: 0; background: none; font: var(--display-w) 24px/1.25 var(--display); letter-spacing: -.01em; padding: 2px 0; }
 .drawer-title::placeholder { color: var(--faint); }
+.head-actions { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.copy-btn { position: relative; }
+.copy-btn span { position: absolute; z-index: 2; top: calc(100% + 4px); right: 0; padding: 6px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 500; white-space: nowrap; pointer-events: none; }
+.copy-btn span:empty { display: none; }
+.copy-btn.ok { color: var(--ok); }
+.copy-btn.fail { color: var(--danger); }
 .drawer-role { color: var(--text-2); }
 .drawer-format { display: block; width: 100%; resize: none; overflow: hidden; border: 0; outline: 0; background: none; margin-top: 4px; padding: 2px 0; font-size: 16px; line-height: 1.4; font-weight: 600; color: var(--today); }
 .drawer-format::placeholder { font-weight: 400; color: var(--faint); }

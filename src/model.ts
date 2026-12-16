@@ -224,3 +224,26 @@ export function plural(n: number, one: string, few: string, many: string) {
   const a = n % 10, b = n % 100;
   return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
 }
+
+/** Вся вакансия простым текстом — чтобы переслать в мессенджер, письмо или чат. */
+export function rowToText(v: Values, headers: string[]): string {
+  const get = (h: string) => (v[h] || '').trim();
+  const line = (label: string, h: string) => (get(h) ? `${label}: ${get(h)}` : '');
+  const list = (label: string, h: string) => {
+    const ns = parseNotes(v[h]);
+    return ns.length ? `${label}:\n${ns.map((n) => (n.done ? '✓ ' : '• ') + n.text).join('\n')}` : '';
+  };
+  const known: string[] = Object.values(F);
+  const block = (...xs: string[]) => xs.filter(Boolean).join('\n');
+  return [
+    block(get(F.company), get(F.role), get(F.format)),
+    block(line('Статус', F.status), line('Причина отказа', F.reason), line('Ссылка', F.link), line('График', F.schedule),
+      line('Зарплата', F.salary), line('Где', F.location), line('Контакт', F.contact)),
+    block(line('Дата отклика', F.date), line('Последний контакт', F.last), line('Способ отклика', F.channel), line('Версия CV', F.cv)),
+    line('Следующий шаг', F.next),
+    get(F.comment) && `Комментарий:\n${get(F.comment)}`,
+    list('Что спросить', F.questions),
+    list('Что смущает', F.doubts),
+    block(...headers.filter((h) => !known.includes(h)).map((h) => line(h, h))),
+  ].filter(Boolean).join('\n\n');
+}
