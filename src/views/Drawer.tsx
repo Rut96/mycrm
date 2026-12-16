@@ -210,17 +210,8 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
           {!row && details}
 
           {status.archived ? (
-            <label className="next reason">
-              <span>Почему не сложилось</span>
-              <span className="reason-value">
-                <span className={form[F.reason] ? '' : 'unknown'}>{form[F.reason] || 'Выбрать причину'}</span>
-                {!readonly && <ChevronDown size={15} />}
-                <select aria-label="Почему не сложилось" disabled={readonly} value={form[F.reason] ?? ''} onChange={(e) => quick(F.reason, e.target.value)}>
-                  <option value="">Без причины</option>
-                  {[...new Set([...REASONS, form[F.reason]])].filter(Boolean).map((r) => <option key={r} value={r}>{r}</option>)}
-                </select>
-              </span>
-            </label>
+            <Reason value={form[F.reason] ?? ''} readonly={readonly} onPick={(v) => quick(F.reason, v)} onType={(v) => set(F.reason, v)}
+              onCommit={() => { if ((form[F.reason] ?? '') !== (base[F.reason] ?? '')) quick(F.reason, form[F.reason] ?? ''); }} />
           ) : (
             <label className={'next' + ((form[F.next] || '').trim() ? '' : ' next-empty')}>
               <span><ArrowRight size={15} /> Следующий шаг</span>
@@ -308,6 +299,44 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
           </footer>
         )}
       </aside>
+    </div>
+  );
+}
+
+const OTHER = 'Другое';
+
+/** Причина отказа: из списка или своими словами. Свой текст хранится в той же колонке вместо «Другое». */
+function Reason({ value, readonly, onPick, onType, onCommit }: {
+  value: string; readonly: boolean; onPick: (v: string) => void; onType: (v: string) => void; onCommit: () => void;
+}) {
+  const own = !!value && !REASONS.includes(value);
+  const [other, setOther] = useState(own || value === OTHER);
+  const [text, setText] = useState(own ? value : '');
+  const picked = other ? OTHER : value;
+  const autosize = (el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  };
+  return (
+    <div className="next reason">
+      <span>Почему не сложилось</span>
+      <div className="reason-value">
+        <span className={picked ? '' : 'unknown'}>{picked || 'Выбрать причину'}</span>
+        {!readonly && <ChevronDown size={15} />}
+        <select aria-label="Почему не сложилось" disabled={readonly} value={picked}
+          onChange={(e) => { const v = e.target.value; setOther(v === OTHER); setText(''); onPick(v); }}>
+          <option value="">Без причины</option>
+          {REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+        </select>
+      </div>
+      {other && (!readonly || text) && (
+        <textarea className="reason-text" dir="auto" rows={1} ref={autosize} autoFocus={!text} aria-label="Своя причина" placeholder="Напиши, что именно"
+          value={text} readOnly={readonly}
+          onChange={(e) => { const v = e.target.value.replace(/\n/g, ' '); setText(v); onType(v.trim() || OTHER); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.blur(); } }}
+          onBlur={() => { if (!readonly) onCommit(); }} />
+      )}
     </div>
   );
 }

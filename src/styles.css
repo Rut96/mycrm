@@ -274,6 +274,7 @@ kbd { font: 500 12px/1 var(--font); color: var(--faint); border: 1px solid var(-
 .mark-contact { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; margin: 0 -8px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--text-2); }
 .mark-contact:hover { background: var(--raised); color: var(--text); }
 .reason-value { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 16px; }
+.next .reason-text { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
 .reason-value select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
 .facts bdi { color: var(--text); text-align: left; overflow-wrap: anywhere; }
 .drawer .unknown { color: var(--muted); }
