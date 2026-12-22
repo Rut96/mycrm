@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BellPlus, Check, ExternalLink, Mail, MessageCircle, Phone, Trash2, X, CalendarCheck, ArrowRight, CircleHelp, CircleAlert, ChevronDown, AlignLeft, Link2, Copy } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { BellPlus, Check, ExternalLink, Mail, MessageCircle, Phone, Trash2, X, CalendarCheck, ArrowRight, CircleHelp, CircleAlert, ChevronDown, AlignLeft, Link2, Copy, Image as ImageIcon } from 'lucide-react';
 import { LinkChips } from '../ui';
 import { Notes } from './Notes';
-import { addReminderToComment, allStatuses, contactLinks, F, REASONS, statusDef, fmtDate, fromISO, parseDate, urlsIn, humanDate, remindersOf, removeReminderFromComment, Row, rowToText, tint, toISO, today, Values } from '../model';
+import { addReminderToComment, allStatuses, contactLinks, F, REASONS, statusDef, fmtDate, fromISO, imageSrc, parseDate, shotOf, urlsIn, humanDate, remindersOf, removeReminderFromComment, Row, rowToText, tint, toISO, today, Values } from '../model';
 
 type Props = {
   row: Row | null; // null = новая
@@ -22,7 +23,8 @@ const GROUPS: { title: string; fields: string[] }[] = [
   { title: 'Отклик', fields: [F.date, F.last, F.channel, F.cv] },
   { title: 'Контакт', fields: [F.contact] },
 ];
-const ORDER: string[] = [F.company, F.status, F.comment, F.next, F.reason, F.questions, F.doubts, F.format, ...GROUPS.flatMap((g) => g.fields)];
+// скрин — ссылка под текстом ячейки: правка текста здесь стёрла бы её, поэтому в полях его нет
+const ORDER: string[] = [F.shot, F.company, F.status, F.comment, F.next, F.reason, F.questions, F.doubts, F.format, ...GROUPS.flatMap((g) => g.fields)];
 
 export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPatch, onDelete }: Props) {
   const initial = useMemo<Values>(() => {
@@ -106,6 +108,7 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
 
   const status = statusDef(form[F.status] || '');
   const jobUrl = urlsIn(form[F.link])[0];
+  const shot = shotOf(row);
   const dates = [
     form[F.date] && `отклик ${form[F.date]}`,
     parseDate(form[F.last]) && `контакт ${humanDate(parseDate(form[F.last]))}`,
@@ -192,8 +195,9 @@ export function Drawer({ row, headers, allRows, readonly, onClose, onSave, onPat
               )}
             </div>
           </div>
+          {shot && <Shot url={shot} />}
           <span className="head-actions">
-            {row && <CopyButton text={() => rowToText(form, headers)} />}
+            {row && <CopyButton text={() => rowToText({ ...form, [F.shot]: shot ?? '' }, headers)} />}
             <button className="icon-btn" onClick={close} title="Закрыть (Esc)" aria-label="Закрыть"><X size={18} /></button>
           </span>
         </header>
@@ -348,6 +352,42 @@ function CopyButton({ text }: { text: () => string }) {
       {state === 'ok' ? <Check size={17} /> : <Copy size={17} />}
       <span role="status">{state === 'ok' ? 'Скопировано' : state === 'fail' ? 'Не получилось' : ''}</span>
     </button>
+  );
+}
+
+/** Миниатюра скрина объявления; по нажатию — на весь экран. */
+function Shot({ url }: { url: string }) {
+  const [open, setOpen] = useState(false);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [url]);
+  useEffect(() => {
+    if (!open) return;
+    // перехватываем Esc раньше карточки: закрываем только картинку
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); setOpen(false); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open]);
+
+  // картинку не удалось загрузить (нет доступа или это не картинка) — просто открываем ссылку
+  if (broken) return (
+    <a className="shot shot-broken" href={url} target="_blank" rel="noreferrer" title="Открыть скрин объявления"><ImageIcon size={20} /></a>
+  );
+  return (
+    <>
+      <button className="shot" onClick={() => setOpen(true)} title="Скрин объявления — открыть на весь экран" aria-label="Открыть скрин объявления">
+        <img src={imageSrc(url, 240)} alt="" onError={() => setBroken(true)} />
+      </button>
+      {open && createPortal(
+        <div className="lightbox" role="dialog" aria-label="Скрин объявления" onClick={() => setOpen(false)}>
+          <img src={imageSrc(url, 2400)} alt="Скрин объявления" />
+          <span className="lightbox-bar" onClick={(e) => e.stopPropagation()}>
+            <a className="icon-btn" href={url} target="_blank" rel="noreferrer" title="Открыть оригинал" aria-label="Открыть оригинал"><ExternalLink size={18} /></a>
+            <button className="icon-btn" onClick={() => setOpen(false)} title="Закрыть (Esc)" aria-label="Закрыть"><X size={20} /></button>
+          </span>
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 

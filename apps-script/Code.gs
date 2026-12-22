@@ -87,19 +87,46 @@ function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
+/** Адреса ссылок, спрятанных под текстом ячейки (вставленная ссылка или =HYPERLINK), — например, скрин объявления. */
+function links_(range) {
+  const rich = range.getRichTextValues();
+  const formulas = range.getFormulas();
+  return rich.map(function (row, i) {
+    return row.map(function (rt, j) {
+      let url = rt ? rt.getLinkUrl() : null;
+      if (!url && rt) {
+        const runs = rt.getRuns();
+        for (var k = 0; k < runs.length && !url; k++) url = runs[k].getLinkUrl();
+      }
+      if (!url) {
+        const m = String(formulas[i][j] || '').match(/^=\s*HYPERLINK\(\s*"([^"]+)"/i);
+        if (m) url = m[1];
+      }
+      return url || '';
+    });
+  });
+}
+
 function readAll_() {
   const sh = sheet_();
   const meta = ensureIds_(sh);
   const lastRow = sh.getLastRow();
   const rows = [];
   if (lastRow >= 2) {
-    const data = sh.getRange(2, 1, lastRow - 1, meta.headers.length).getDisplayValues();
-    data.forEach(function (row) {
+    const range = sh.getRange(2, 1, lastRow - 1, meta.headers.length);
+    const data = range.getDisplayValues();
+    const urls = links_(range);
+    data.forEach(function (row, i) {
       const id = row[meta.idCol - 1];
       if (!id) return;
       const values = {};
-      meta.headers.forEach(function (h, j) { if (h && h !== ID_HEADER) values[h] = row[j]; });
-      rows.push({ id: id, values: values });
+      const links = {};
+      meta.headers.forEach(function (h, j) {
+        if (!h || h === ID_HEADER) return;
+        values[h] = row[j];
+        if (urls[i][j] && urls[i][j] !== row[j]) links[h] = urls[i][j];
+      });
+      rows.push(Object.keys(links).length ? { id: id, values: values, links: links } : { id: id, values: values });
     });
   }
   return { ok: true, headers: meta.headers.filter(function (h) { return h && h !== ID_HEADER; }), rows: rows };

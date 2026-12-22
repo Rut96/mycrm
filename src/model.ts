@@ -1,5 +1,6 @@
 export type Values = Record<string, string>;
-export type Row = { id: string; values: Values };
+/** links — адреса, спрятанные под текстом ячейки (например, «🖼️ Открыть скрин» ведёт на картинку). */
+export type Row = { id: string; values: Values; links?: Values };
 
 export const F = {
   date: 'Дата отклика',
@@ -20,6 +21,7 @@ export const F = {
   questions: 'Вопросы',
   doubts: 'Сомнения',
   format: 'Формат',
+  shot: 'Скрин объявления',
 } as const;
 
 export const REASONS = [
@@ -201,6 +203,18 @@ export function urlsIn(s: string | undefined): { href: string; label: string }[]
   return out;
 }
 export const linkOf = (r: Row) => urlsIn(r.values[F.link])[0]?.href;
+
+/** Ссылка на скрин объявления: из-под текста ячейки или прямо из текста. */
+export const shotOf = (r: Row | null) => (r ? r.links?.[F.shot] || urlsIn(r.values[F.shot])[0]?.href : undefined);
+
+/** Картинку с Google Диска нельзя показать по ссылке «просмотра» — берём её миниатюру нужного размера. */
+export function imageSrc(url: string, width: number) {
+  if (/(drive|docs)\.google\.com/.test(url)) {
+    const id = url.match(/\/d\/([\w-]{20,})/)?.[1] || url.match(/[?&]id=([\w-]{20,})/)?.[1];
+    if (id) return `https://drive.google.com/thumbnail?id=${id}&sz=w${width}`;
+  }
+  return url;
+}
 
 export function hostOf(url: string) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
