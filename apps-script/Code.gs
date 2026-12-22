@@ -87,6 +87,18 @@ function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
+/** Адрес из =HYPERLINK("…"; "текст") или =HYPERLINK(K2; "текст"), где в K2 лежит адрес. */
+function hyperlink_(sh, formula) {
+  const m = String(formula || '').match(/^=\s*HYPERLINK\(\s*(?:"([^"]+)"|((?:'?[^'!]+'?!)?\$?[A-Z]+\$?\d+))\s*[,;)]/i);
+  if (!m) return '';
+  if (m[1]) return m[1];
+  try {
+    const ref = m[2].replace(/\$/g, '');
+    const v = ref.indexOf('!') >= 0 ? sh.getParent().getRange(ref).getDisplayValue() : sh.getRange(ref).getDisplayValue();
+    return /^https?:\/\//i.test(v) ? v : '';
+  } catch (err) { return ''; }
+}
+
 /** Адреса ссылок, спрятанных под текстом ячейки (вставленная ссылка или =HYPERLINK), — например, скрин объявления. */
 function links_(range) {
   const rich = range.getRichTextValues();
@@ -98,10 +110,7 @@ function links_(range) {
         const runs = rt.getRuns();
         for (var k = 0; k < runs.length && !url; k++) url = runs[k].getLinkUrl();
       }
-      if (!url) {
-        const m = String(formulas[i][j] || '').match(/^=\s*HYPERLINK\(\s*"([^"]+)"/i);
-        if (m) url = m[1];
-      }
+      if (!url) url = hyperlink_(range.getSheet(), formulas[i][j]);
       return url || '';
     });
   });
@@ -129,7 +138,7 @@ function readAll_() {
       rows.push(Object.keys(links).length ? { id: id, values: values, links: links } : { id: id, values: values });
     });
   }
-  return { ok: true, headers: meta.headers.filter(function (h) { return h && h !== ID_HEADER; }), rows: rows };
+  return { ok: true, api: 2, headers: meta.headers.filter(function (h) { return h && h !== ID_HEADER; }), rows: rows };
 }
 
 function findRow_(sh, idCol, id) {
